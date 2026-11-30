@@ -1,4 +1,4 @@
-import { parseSets, timedSeconds } from './plans'
+import { builtinPlans, parseSets, timedSeconds } from './plans'
 import { MOVES, moveFor } from './figure/moves'
 import { comebackFor, smartSuggestion } from './training'
 import { isMaintenance } from './fitnessGoals'
@@ -148,17 +148,49 @@ export function volumeOf(sets) {
   return sets.reduce((n, s) => n + (s?.w || 0) * (s?.r || 0), 0)
 }
 
-/** Grobe Trainingsdauer in Minuten */
-export function estimateMinutes(steps, pauseSeconds) {
-  let sec = 0
-  for (const step of steps) {
-    const reps = String(step.reps)
-    const minutes = reps.match(/(\d+)\s*(?:[-–]\s*\d+\s*)?Min/i)
-    const timed = timedSeconds(reps)
-    const { sets, isSet } = parseSets(reps)
-    if (minutes) sec += Number(minutes[1]) * 60
-    else if (timed != null) sec += (isSet ? sets : 1) * (timed + (step.type === 'warmup' ? 5 : pauseSeconds / 2))
-    else sec += (isSet ? sets : 1) * (40 + pauseSeconds)
+/** Time estimates include warm-up, working sets, setup and transitions. */
+export function workoutTimeParts(steps, pauseSeconds) {
+  let fixed=0, work=0, sets=0
+  const pause=Math.max(0,Number(pauseSeconds)||0)
+  for(const step of steps) {
+    const {sets:count,per}=parseSets(step.reps)
+    const reps=String(per)
+    const minutes=reps.match(/(\d+)\s*(?:[-–]\s*(\d+)\s*)?Min/i)
+    const seconds=reps.match(/(\d+)\s*(?:[-–]\s*(\d+)\s*)?Sek/i)
+    const midpoint=m=>m?(Number(m[1])+Number(m[2]||m[1]))/2:0
+    const timed=minutes?midpoint(minutes)*60:seconds?midpoint(seconds):0
+    const bilateral=/je (bein|seite|arm)|pro (bein|seite|arm)/i.test(reps)?2:1
+    if(!['lower','upper','core'].includes(step.type)) {
+      fixed+=count*(timed||Number(step.durationSec)||40)+10
+      continue
+    }
+    const [lo,hi]=targetRange(reps)
+    const execution=timed||Math.max(30,(lo+hi)/2*4.5)
+    sets+=count
+    work+=count*(execution*bilateral+pause)+30
   }
-  return Math.max(5, Math.round(sec / 60 / 5) * 5)
+  return {fixed,work,sets}
+}
+
+/** Personal calibration: median of comparable recent regular sessions.
+ * Extreme or partial sessions are ignored; timer and transitions are estimates. */
+export function estimateMinutes(steps, pauseSeconds, history=[], owner) {
+  const parts=workoutTimeParts(steps,pauseSeconds)
+  const base=builtinPlans[owner]
+  const samples=history.filter(e=>e.programId===owner && !e.partial && Number.isInteger(e.dayIndex)
+    && base?.days[e.dayIndex] && Number.isFinite(e.durationSec) && e.durationSec>=600
+    && e.durationSec<=9000 && Number.isFinite(e.sets) && e.sets>=8)
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6)
+    .map(e=>{
+      const prior=workoutTimeParts(base.days[e.dayIndex].steps,60)
+      return (e.durationSec-prior.fixed)/e.sets
+    }).filter(x=>x>=70&&x<=270).sort((a,b)=>a-b)
+  let seconds=parts.fixed+parts.work
+  if(samples.length>=2 && parts.sets>0) {
+    const middle=Math.floor(samples.length/2)
+    const pace=samples.length%2?samples[middle]:(samples[middle-1]+samples[middle])/2
+    const adjusted=Math.max(45,pace+(Number(pauseSeconds)||0)-60)
+    seconds=parts.fixed+Math.max(parts.work,parts.sets*adjusted)
+  }
+  return Math.max(5,Math.round(seconds/60/5)*5)
 }
