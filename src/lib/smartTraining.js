@@ -9,9 +9,9 @@ const signature = step => Object.entries(musclesOf(step)).sort(([a],[b]) => a.lo
 const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
 
 export const SMART_MODES = {
-  time: { label: 'Keine Zeit', title: 'Smart Catch-up', maxExercises: 9, sets: 2, scale: 1 },
-  rest: { label: 'Mehr Erholung gebraucht', title: 'Smart Balance', maxExercises: 7, sets: 2, scale: 0.8 },
-  illness: { label: 'Krankheit / Unwohlsein', title: 'Smart Comeback', maxExercises: 5, sets: 1, scale: 0.6 },
+  time: { label: 'Keine Zeit', title: 'Smart Catch-up' },
+  rest: { label: 'Mehr Erholung gebraucht', title: 'Smart Balance' },
+  illness: { label: 'Krankheit / Unwohlsein', title: 'Smart Comeback' },
 }
 
 // History must already be filtered to the active profile. Compare calendar slots,
@@ -39,12 +39,25 @@ export function smartContext({ owner, basePlan, history, today }) {
   }
   for (const day of basePlan.days) for (const step of day.steps) if (strength(step)) addMuscles(target,musclesOf(step),plannedSets(step))
   const deficit = Object.fromEntries(Object.entries(target).map(([m,v])=>[m,Math.max(0,1-(actual[m]||0)/Math.max(1,v))]))
-  return { owner, today, dayIndex, missed, deficit }
+  const daysSinceLast = Math.round((Date.parse(today)-Date.parse(last))/86400000)
+  return { owner, today, dayIndex, missed, deficit, daysSinceLast }
 }
 
-export function buildSmartPlan({ context, basePlan, mode, cleared = false }) {
+// Der Umfang folgt dem aktuellen Grundplan und der wirklichen Pausenlänge.
+export function smartBudget(context, basePlan, mode) {
+  if (!context || !SMART_MODES[mode]) return null
+  const normal=basePlan.days[context.dayIndex].steps.filter(strength).reduce((n,s)=>n+plannedSets(s),0)
+  const short=context.missed.length===1 && context.daysSinceLast<=6
+  const long=context.daysSinceLast>=14
+  const factor=mode==='time'?(long?0.65:context.daysSinceLast>=8?0.85:1):mode==='rest'?(short?0.85:0.7):short?0.75:long?0.45:0.6
+  const scale=mode==='time'?(long?0.75:context.daysSinceLast>=8?0.9:1):mode==='rest'?(short?0.9:0.8):short?0.8:long?0.6:0.7
+  return { normal, target:Math.max(1,Math.round(normal*factor)), scale, short }
+}
+
+export function buildSmartPlan({ context, basePlan, mode, ready = false }) {
   const config=SMART_MODES[mode]
-  if (!context || !config || (mode==='illness' && !cleared)) return null
+  const budget=smartBudget(context,basePlan,mode)
+  if (!context || !config || !budget || !ready) return null
   const todayDay=basePlan.days[context.dayIndex]
   const current=todayDay.steps.filter(strength)
   const missing=context.missed.flatMap(x=>basePlan.days[x.dayIndex].steps.filter(strength))
@@ -59,7 +72,8 @@ export function buildSmartPlan({ context, basePlan, mode, cleared = false }) {
     return need*2+(missedSignatures.has(signature(s))&&!currentSignatures.has(signature(s))?0.65:0)
   }
   const ranked=[...candidates].sort((a,b)=>score(b)-score(a))
-  const add=step=>{if(step&&!picked.includes(step)&&picked.length<config.maxExercises)picked.push(step)}
+  const maxExercises=Math.min(candidates.length,Math.max(1,Math.ceil(budget.target/2)),current.length+2)
+  const add=step=>{if(step&&!picked.includes(step)&&picked.length<maxExercises)picked.push(step)}
   // Always cover broad movement groups first; then use training history to
   // prioritise the remaining choices without doubling the missed volume.
   for(const test of [
@@ -67,19 +81,30 @@ export function buildSmartPlan({ context, basePlan, mode, cleared = false }) {
     s=>(musclesOf(s).back||0)>=1,
     s=>(musclesOf(s).chest||0)>=1,
     s=>s.type==='core',
+    s=>(musclesOf(s).shoulders||0)>=1,
+    s=>(musclesOf(s).forearms||0)>=1,
+    s=>(musclesOf(s).calves||0)>=1,
   ]) add(ranked.find(s=>!picked.includes(s)&&test(s)))
   for(const s of ranked) add(s)
   if (!picked.length) return null
-  const warmup=todayDay.steps.filter(s=>s.type==='warmup').slice(0,mode==='illness'?3:4).map(s=>({...s}))
+  const warmup=todayDay.steps.filter(s=>s.type==='warmup').map(s=>({...s}))
+  const allocated=picked.map(()=>1)
+  let remaining=budget.target-picked.length
+  // Spread sets across exercises before adding third sets; never exceed their regular prescription.
+  for(let level=2;remaining>0 && level<=3;level++) {
+    for(let i=0;i<picked.length && remaining>0;i++) {
+      if(plannedSets(picked[i])>=level && allocated[i]===level-1) { allocated[i]++; remaining-- }
+    }
+  }
   // Keep the existing exercise keys, media and logging. Smart plans never
   // automatically increase weight; use a lower available weight if necessary.
-  const steps=[...warmup,...picked.map(s=>{
-    const p=parseSets(s.reps), sets=Math.min(config.sets,plannedSets(s)||1)
-    return {...s, reps:sets+' x '+p.per, gentle:true, smartScale:config.scale,
-      detail:s.detail+' · '+(mode==='illness'?'Sehr locker, keine Anstrengung erzwingen. Bei Beschwerden sofort stoppen.':'Saubere Technik, mindestens 2–3 Wiederholungen in Reserve. Keine Rekordversuche.')}
+  const steps=[...warmup,...picked.map((s,i)=>{
+    const p=parseSets(s.reps), sets=allocated[i]
+    return {...s, reps:sets+' x '+p.per, gentle:true, smartScale:budget.scale,
+      detail:s.detail+' · '+(mode==='illness'?'Locker beginnen, mindestens 3–4 Wiederholungen in Reserve; bei Beschwerden sofort stoppen.':'Saubere Technik, mindestens 2–3 Wiederholungen in Reserve. Keine Rekordversuche.')}
   })]
   const priorities=Object.entries(context.deficit).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m])=>MUSCLES[m]).filter(Boolean)
   const smartFor={owner:context.owner,date:context.today,dayIndex:context.dayIndex}
-  return { id:'smart-'+context.owner+'-'+context.today,owner:context.owner,name:config.title,title:'Adaptives Training',accent:'violet',equipment:basePlan.equipment,smartFor,
+  return { id:'smart-'+context.owner+'-'+context.today,owner:context.owner,name:config.title,title:'Adaptives Training',accent:'violet',equipment:basePlan.equipment,smartFor,smartBudget:budget,
     days:[{title:config.title,focus:'Ganzkörper · '+(mode==='illness'?'Sanfter Wiedereinstieg':'Ausgleich'),tone:'Ersetzt die heutige Einheit, nicht zusätzlich trainieren.'+(priorities.length?' Letzte 7 Tage: Fokus '+priorities.join(', ')+'.':''),steps}] }
 }
