@@ -35,7 +35,7 @@ const categoryOf = (type) => ({
 }[type] || 'Training')
 
 export default function WorkoutOverview({ programKey, plan, day, dayIndex, steps, imagePerson, owner, log, history, pauseSeconds, goal, weekCount, onStart, onOpenExercise }) {
-  const minutes = estimateMinutes(steps, pauseSeconds)
+  const minutes = estimateMinutes(steps, pauseSeconds, history, owner)
   const lastSameDay = [...history].reverse().find((e) => e.programId === programKey && e.dayIndex === dayIndex)
   const strength = steps.filter(isLoggable).length
   const today = dateKey()
@@ -57,7 +57,8 @@ export default function WorkoutOverview({ programKey, plan, day, dayIndex, steps
         </div>
         <div className="ovHeroStats">
           <span><Clock3 size={17} /> <strong>ca. {minutes} Min</strong></span>
-          <span><ListChecks size={17} /> <strong>{steps.length} Übungen</strong></span>
+          <span><ListChecks size={17} /> <strong>{steps.filter(s=>s.type!=='warmup'&&s.type!=='recovery').length} Übungen</strong></span>
+          {steps.some(s=>s.type==='warmup') && <span><strong>+ {steps.filter(s=>s.type==='warmup').length} Warm-up</strong></span>}
           {goal > 0 && <span><Target size={17} /> <strong>{Math.min(weekCount, goal)} / {goal} Woche</strong></span>}
         </div>
         <button className="primaryAction big ovStart" onClick={onStart}>

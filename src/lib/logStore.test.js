@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { builtinPlans } from './plans'
 import {
   baseName, draftFor, estimateMinutes, isLoggable, isRecord, suggestion, targetRange, upsertEntry, volumeOf,
 } from './logStore'
@@ -76,6 +77,21 @@ describe('Hilfsfunktionen', () => {
     expect(isLoggable(rudern)).toBe(true)
     expect(isLoggable({ type: 'core', name: 'Plank', reps: '3 x 30-45 Sek' })).toBe(false)
     expect(isLoggable({ type: 'warmup', name: 'Marschieren', reps: '60 Sek' })).toBe(false)
+  })
+  it('uses recent personal duration while rejecting extreme and other-profile samples', () => {
+    const steps=builtinPlans.rene.days[0].steps
+    const history=[
+      {programId:'rene',dayIndex:0,date:'2026-11-23',durationSec:4958,sets:22},
+      {programId:'rene',dayIndex:1,date:'2026-11-25',durationSec:3038,sets:20},
+      {programId:'rene',dayIndex:0,date:'2026-10-28',durationSec:24213,sets:17},
+      {programId:'connie',dayIndex:0,date:'2026-11-26',durationSec:8000,sets:15},
+    ]
+    const personal=estimateMinutes(steps,60,history,'rene')
+    expect(personal).toBeGreaterThan(estimateMinutes(steps,60))
+    expect(personal).toBeGreaterThanOrEqual(50)
+    expect(personal).toBeLessThanOrEqual(80)
+    expect(personal).toBe(estimateMinutes(steps,60,history.slice(0,2),'rene'))
+    expect(estimateMinutes(steps,90,history,'rene')).toBeGreaterThan(personal)
   })
   it('schätzt eine plausible Trainingsdauer', () => {
     const steps = [{ type: 'warmup', reps: '60 Sek' }, { type: 'upper', reps: '3 x 10' }, { type: 'cardio', reps: '15–20 Min' }]
