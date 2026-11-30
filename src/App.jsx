@@ -83,6 +83,7 @@ import { NUTRITION_KEY, NUTRITION_GOALS_KEY, readNutrition, dailyMeals, totals, 
 import { ENERGY_ID, ENERGY_MODES, energyPlan, workSecondsFor } from './lib/energyPlan'
 import { CORE_SPECIAL_ID, coreSpecial } from './lib/coreSpecial'
 import { nextDueDay } from './lib/schedule'
+import { smartContext, buildSmartPlan } from './lib/smartTraining'
 import { COUNTDOWN_FROM, coachEnabled, countWord, say, setCoachEnabled, unlockCoach } from './lib/coach'
 import { newlyUnlocked } from './lib/achievements'
 import { workoutMuscles } from './lib/muscles'
@@ -281,6 +282,7 @@ export default function App() {
   const sessionVolume = Object.values(sessionLog).reduce((n, sets) => n + volumeOf(sets || []), 0)
   const weekCount = weekCountOf(personalHistory)
   const dueDay = nextDueDay(history, person, plan.days.length)
+  const smart = activeWorkout ? null : smartContext({ owner:currentOwner, basePlan:builtinPlans[currentOwner], history:personalHistory, today })
 
   // Kurzbefehle vom Homescreen: Parameter nach dem Start wieder aus der Adresse entfernen
   useEffect(() => {
@@ -429,7 +431,7 @@ export default function App() {
     const previous = entriesFor(log, currentOwner, currentStep.name).filter((e) => e.date !== today)
     const earlierToday = sets.slice(0, setIndex).filter(Boolean)
     const beatsToday = earlierToday.every((s) => (set.w > 0 ? set.w > s.w || (set.w === s.w && set.r > s.r) : set.r > s.r))
-    if (!maintenance && isRecord(previous, set) && beatsToday) {
+    if (!maintenance && !plan.smartFor && isRecord(previous, set) && beatsToday) {
       setPrs((list) => [...list.filter((p) => p.name !== currentStep.name), { name: currentStep.name, text: fmtSet(set) }])
       signal('record')
     }
@@ -507,6 +509,7 @@ export default function App() {
       volume: Math.round(volume),
       records: prs.length,
       muscles,
+      ...(plan.smartFor?.date === completedDate && steps.filter((s,i)=>['upper','lower','core'].includes(s.type) && done[i]===true).length >= 3 ? { smartFor:plan.smartFor } : {}),
     }
     if (!history.some((e) => e.key === completionKey)) setNewBadges(newlyUnlocked(personalHistory, [...personalHistory, entry], goal).filter(b => !maintenance || fitnessBadge(b)))
     setHistory((previous) => {
@@ -687,6 +690,16 @@ export default function App() {
     setTab('training')
   }
 
+  function openSmart(mode, cleared) {
+    if (activeWorkout || !smart) return
+    const p = buildSmartPlan({ context:smart, basePlan:builtinPlans[currentOwner], mode, cleared })
+    if (!p) return
+    setCustomPlans(cp => ({ ...cp, [p.id]:p }))
+    setPerson(p.id)
+    selectDay(0,p)
+    openTab('training')
+  }
+
   function openGenerator() {
     setGeneratorOpen(true)
   }
@@ -853,7 +866,7 @@ export default function App() {
 
       {view === 'train' ? (
         <>
-          {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);openTab('training')}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms}/>}
+          {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);openTab('training')}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
           {tab === 'ernaehrung' && <Nutrition key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>setNutrition(old=>removeMeal(old,currentOwner,id))} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
           {tab === 'training' && !activeWorkout && <ProgramPicker
@@ -917,7 +930,7 @@ export default function App() {
                   name={ownerName}
                   muscles={lastWorkout?.muscles}
                   onStats={() => setTab('fortschritt')}
-                  onRestart={resetWorkout}
+                  onRestart={plan.smartFor ? ()=>{setPerson(currentOwner);openTab('heute')} : resetWorkout}
                 />
               ) : (
                 <>

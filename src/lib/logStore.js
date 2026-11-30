@@ -130,6 +130,10 @@ export function draftFor({ log, owner, step, setIndex, today, sessionSets }) {
   const prevThisSession = sessionSets?.[setIndex - 1]
   if (prevThisSession) return { w: prevThisSession.w, r: prevThisSession.r, f: prevThisSession.f }
   const last = lastEntry(log, owner, step.name, today)
+  if (Number.isFinite(step?.smartScale)) {
+    const w = Math.max(0, ...(last?.sets || []).filter(Boolean).map(s => Number(s.w) || 0))
+    return { w: Math.floor(w * step.smartScale * 2) / 2, r: range[0] }
+  }
   const sug = suggestion(last, range, step, comebackOf(log, owner, step.name, today), owner)
   if (sug) return { w: sug.w, r: sug.r }
   if (step?.gentle) return { w: 0, r: range[0] }
