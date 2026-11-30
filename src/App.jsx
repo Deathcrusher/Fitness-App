@@ -904,7 +904,7 @@ export default function App() {
                   imagePerson={imagePerson}
                   owner={currentOwner}
                   log={log}
-                  history={history}
+                  history={personalHistory}
                   pauseSeconds={pauseSeconds}
                   goal={goal}
                   weekCount={weekCount}
