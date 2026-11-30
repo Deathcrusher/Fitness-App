@@ -49,8 +49,8 @@ export function smartBudget(context, basePlan, mode) {
   const normal=basePlan.days[context.dayIndex].steps.filter(strength).reduce((n,s)=>n+plannedSets(s),0)
   const short=context.missed.length===1 && context.daysSinceLast<=6
   const long=context.daysSinceLast>=14
-  const factor=mode==='time'?(long?0.65:context.daysSinceLast>=8?0.85:1):mode==='rest'?(short?0.85:0.7):short?0.75:long?0.45:0.6
-  const scale=mode==='time'?(long?0.75:context.daysSinceLast>=8?0.9:1):mode==='rest'?(short?0.9:0.8):short?0.8:long?0.6:0.7
+  const factor=mode==='time'?(long?0.8:1):mode==='rest'?(long?0.75:0.9):long?0.65:short?0.85:0.75
+  const scale=mode==='time'?(long?0.8:context.daysSinceLast>=7?0.9:1):mode==='rest'?(long?0.8:0.9):long?0.6:short?0.8:0.7
   return { normal, target:Math.max(1,Math.round(normal*factor)), scale, short }
 }
 
@@ -72,7 +72,7 @@ export function buildSmartPlan({ context, basePlan, mode, ready = false }) {
     return need*2+(missedSignatures.has(signature(s))&&!currentSignatures.has(signature(s))?0.65:0)
   }
   const ranked=[...candidates].sort((a,b)=>score(b)-score(a))
-  const maxExercises=Math.min(candidates.length,Math.max(1,Math.ceil(budget.target/2)),current.length+2)
+  const maxExercises=Math.min(candidates.length,budget.target,Math.max(current.length,Math.ceil(budget.target/2)),current.length+2)
   const add=step=>{if(step&&!picked.includes(step)&&picked.length<maxExercises)picked.push(step)}
   // Always cover broad movement groups first; then use training history to
   // prioritise the remaining choices without doubling the missed volume.
@@ -84,9 +84,15 @@ export function buildSmartPlan({ context, basePlan, mode, ready = false }) {
     s=>(musclesOf(s).shoulders||0)>=1,
     s=>(musclesOf(s).forearms||0)>=1,
     s=>(musclesOf(s).calves||0)>=1,
+    s=>(musclesOf(s).biceps||0)>=1,
+    s=>(musclesOf(s).triceps||0)>=1,
+    s=>(musclesOf(s).hamstrings||0)>=1,
   ]) add(ranked.find(s=>!picked.includes(s)&&test(s)))
   for(const s of ranked) add(s)
   if (!picked.length) return null
+  // Compound exercises first, core last; keep the usual warm-up.
+  const order=s=>s.type==='lower'?0:s.type==='core'?3:Object.keys(musclesOf(s)).length>=3?1:2
+  picked.sort((a,b)=>order(a)-order(b))
   const warmup=todayDay.steps.filter(s=>s.type==='warmup').map(s=>({...s}))
   const allocated=picked.map(()=>1)
   let remaining=budget.target-picked.length
@@ -102,9 +108,9 @@ export function buildSmartPlan({ context, basePlan, mode, ready = false }) {
     const p=parseSets(s.reps), sets=allocated[i]
     return {...s, reps:sets+' x '+p.per, gentle:true, smartScale:budget.scale,
       detail:s.detail+' · '+(mode==='illness'?'Locker beginnen, mindestens 3–4 Wiederholungen in Reserve; bei Beschwerden sofort stoppen.':'Saubere Technik, mindestens 2–3 Wiederholungen in Reserve. Keine Rekordversuche.')}
-  })]
+  }),...todayDay.steps.filter(s=>s.type==='recovery'||(mode==='time'&&s.type==='cardio')).map(s=>({...s}))]
   const priorities=Object.entries(context.deficit).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m])=>MUSCLES[m]).filter(Boolean)
   const smartFor={owner:context.owner,date:context.today,dayIndex:context.dayIndex}
-  return { id:'smart-'+context.owner+'-'+context.today,owner:context.owner,name:config.title,title:'Adaptives Training',accent:'violet',equipment:basePlan.equipment,smartFor,smartBudget:budget,
-    days:[{title:config.title,focus:'Ganzkörper · '+(mode==='illness'?'Sanfter Wiedereinstieg':'Ausgleich'),tone:'Ersetzt die heutige Einheit, nicht zusätzlich trainieren.'+(priorities.length?' Letzte 7 Tage: Fokus '+priorities.join(', ')+'.':''),steps}] }
+  return { id:'smart-'+context.owner+'-'+context.today,owner:context.owner,name:config.title,title:'Adaptives Training',accent:'violet',equipment:basePlan.equipment,smartFor,smartBudget:{...budget,actual:allocated.reduce((n,x)=>n+x,0)},
+    days:[{title:config.title,focus:'Ganzkörper · '+(mode==='illness'?'Kontrollierter Wiedereinstieg':'Ausgleich'),tone:'Ersetzt die heutige Einheit, nicht zusätzlich trainieren.'+(priorities.length?' Letzte 7 Tage: Fokus '+priorities.join(', ')+'.':''),steps}] }
 }
