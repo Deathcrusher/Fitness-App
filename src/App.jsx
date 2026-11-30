@@ -690,9 +690,9 @@ export default function App() {
     setTab('training')
   }
 
-  function openSmart(mode, cleared) {
+  function openSmart(mode, ready) {
     if (activeWorkout || !smart) return
-    const p = buildSmartPlan({ context:smart, basePlan:builtinPlans[currentOwner], mode, cleared })
+    const p = buildSmartPlan({ context:smart, basePlan:builtinPlans[currentOwner], mode, ready })
     if (!p) return
     setCustomPlans(cp => ({ ...cp, [p.id]:p }))
     setPerson(p.id)

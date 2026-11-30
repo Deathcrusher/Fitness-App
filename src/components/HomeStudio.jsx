@@ -4,13 +4,14 @@ import { goalFor,isMaintenance } from '../lib/fitnessGoals'
 import { estimateMinutes } from '../lib/logStore'
 import { localDate,shiftDate } from '../lib/nutrition'
 import { NutritionMeters } from './Nutrition'
-import { SMART_MODES } from '../lib/smartTraining'
+import { SMART_MODES, buildSmartPlan } from '../lib/smartTraining'
+import { builtinPlans } from '../lib/plans'
 
-function SmartCoach({ context, onSmart }) {
+function SmartCoach({ context, onSmart, pauseSeconds }) {
  const [mode,setMode]=useState('')
- const [cleared,setCleared]=useState(false)
  const [ready,setReady]=useState(false)
- const choose=value=>{setMode(value);setCleared(false);setReady(false)}
+ const choose=value=>{setMode(value);setReady(false)}
+ const preview=mode ? buildSmartPlan({context,basePlan:builtinPlans[context.owner],mode,ready:true}) : null
  const missed=context.missed.map(x=>x.title+' '+x.date.slice(8)+'.'+x.date.slice(5,7)+'.').join(', ')
  return <article className="ff3Panel ff4NutritionCard">
   <div className="ff3PanelHead"><div><span className="ff3Kicker">FITFLOW SMART ENGINE</span><h2>Dein Training passt sich an.</h2></div><span className="ff4PanelIcon"><Sparkles size={22}/></span></div>
@@ -18,12 +19,12 @@ function SmartCoach({ context, onSmart }) {
   <fieldset style={{border:0,padding:0,margin:'12px 0',display:'grid',gap:10}}><legend style={{fontWeight:600,marginBottom:8}}>Warum hast du pausiert?</legend>
    {Object.entries(SMART_MODES).map(([key,v])=><label key={key} style={{display:'flex',gap:10,alignItems:'center',padding:'8px 0'}}><input type="radio" name="smart-reason" checked={mode===key} onChange={()=>choose(key)}/>{v.label}</label>)}
   </fieldset>
-  {mode && <div style={{display:'grid',gap:10,marginBottom:12}}><strong>{SMART_MODES[mode].title}</strong><p className="ff3Note">Maximal {SMART_MODES[mode].maxExercises*SMART_MODES[mode].sets} Kraft-/Core-Sätze. Keine automatischen Gewichtssteigerungen. Dieses Training ersetzt die heutige Einheit.</p>
+  {mode && <div style={{display:'grid',gap:10,marginBottom:12}}><strong>{SMART_MODES[mode].title}</strong><p className="ff3Note">{preview?.smartBudget.actual} Kraft-/Core-Sätze · ca. {preview ? estimateMinutes(preview.days[0].steps,pauseSeconds) : '–'} Min. · {Math.round((preview?.smartBudget.scale || 0)*100)} % des zuletzt protokollierten Gewichts als Startwert. Dieses Training ersetzt die heutige Einheit.</p>
    <p className="ff3Note">Bei Brustdruck, Atemnot, Fieber oder Herzrasen nicht trainieren. Nach kürzlichen Brustbeschwerden oder anderen Warnzeichen erst ärztlich abklären, auch wenn sie abgeklungen sind.</p>
    <label style={{display:'flex',alignItems:'flex-start',gap:10}}><input type="checkbox" checked={ready} onChange={e=>setReady(e.target.checked)}/>Ich bin beschwerdefrei und habe keine ungeklärten Warnsymptome.</label>
-   {mode==='illness' && <label style={{display:'flex',alignItems:'flex-start',gap:10}}><input type="checkbox" checked={cleared} onChange={e=>setCleared(e.target.checked)}/>Eine ärztliche Freigabe für den Wiedereinstieg liegt vor.</label>}
+   {preview && <details><summary>Geplante Übungen ansehen</summary><ul>{preview.days[0].steps.filter(s=>['lower','upper','core'].includes(s.type)).map(s=><li key={s.name}>{s.name} · {s.reps}</li>)}</ul></details>}
   </div>}
-  <button className="ff3HeroButton" disabled={!mode||!ready||(mode==='illness'&&!cleared)} onClick={()=>onSmart(mode,cleared)}><span className="ff4Play"><Sparkles size={18}/></span>Smart Training vorbereiten<ArrowUpRight size={20}/></button>
+  <button className="ff3HeroButton" disabled={!mode||!ready} onClick={()=>onSmart(mode,ready)}><span className="ff4Play"><Sparkles size={18}/></span>Smart Training vorbereiten<ArrowUpRight size={20}/></button>
   <p className="ff3Note" style={{marginTop:8}}>Lokale Trainingslogik · keine KI-API · keine medizinische Freigabe durch die App</p>
  </article>
 }
@@ -45,7 +46,7 @@ export default function HomeStudio({owner,ownerName,programId,plan,day,history,w
    <div className="ff3HeroMeta"><span><Clock3 size={17}/> ca. {estimateMinutes(day.steps,pauseSeconds)} Min.</span><span><Dumbbell size={17}/> {day.steps.length} Übungen</span></div>
    <button onClick={onTraining} className="ff3HeroButton"><span className="ff4Play"><Play size={18} fill="currentColor"/></span>{active?'Training fortsetzen':'Training öffnen'}<ArrowUpRight size={23}/></button>
   </article>
-  {!active && smart && <SmartCoach key={owner+':'+today} context={smart} onSmart={onSmart}/>}
+  {!active && smart && <SmartCoach key={owner+':'+today} context={smart} onSmart={onSmart} pauseSeconds={pauseSeconds}/>}
   {!active && plan.smartFor && <button className="ff3TextButton" onClick={onRegular}>Zum Grundtraining zurück <ChevronRight size={17}/></button>}
   <article className="ff3Panel ff4Rhythm">
    <div className="ff4WeekHead"><div><span className="ff3Kicker">DEIN RHYTHMUS</span><h2>Diese Woche</h2><p className="ff3Note">{weekCount} {weekCount===1?'Training':'Trainings'} abgeschlossen</p></div><div className="ff4WeekRing" aria-label={weekCount+' von '+goal+' Trainings'}><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" className="ff4RingTrack"/><circle cx="40" cy="40" r="34" className="ff4RingValue" pathLength="100" strokeDasharray={progress*100+' 100'} transform="rotate(-90 40 40)"/></svg><strong>{weekCount}<small>/{goal}</small></strong></div></div>
