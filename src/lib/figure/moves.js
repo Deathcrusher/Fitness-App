@@ -224,6 +224,35 @@ export const MOVES = {
     ],
   },
 
+  reverseFly: {
+    view:'front', work:['upper','torso'], bell:'end', poles:{elbow:[1,.3]},
+    keys:[
+      k(F({hip:[150,112],torsoScale:.65,head:0,hN:R(12,48)}),1.6,.3,'Hüfte beugen · Arme locker hängen lassen'),
+      k(F({hip:[150,112],torsoScale:.65,head:0,hN:R(51,5)}),1.6,.4,'Arme seitlich öffnen · langsam absenken')
+    ],
+  },
+  pullover: {
+    view:'side', work:['upper','torso'], bell:'para', bellHands:'shared', props:{mat:true}, poles:{elbow:[0,1],knee:[.2,-1]},
+    keys:[
+      k(lying({hN:A(91,119),hF:A(93,120)}),1.8,.3,'Hantel über der Brust · Ellbogen leicht gebeugt'),
+      k(lying({hN:A(43,158),hF:A(45,159)}),1.8,.3,'Richtung Kopf senken · nur schmerzfrei')
+    ],
+  },
+  declinePushup: {
+    view:'side', work:['upper','torso'], props:{mat:true,feetSupport:true}, poles:{elbow:[-1,-.4]},
+    keys:[
+      k(plankBase(bodyLine([212,127],[100,143]),{fN:A(100,143),fF:A(97,143),faN:68,faF:68}),1.7,.3,'Füße erhöht · Körper gerade'),
+      k(plankBase(bodyLine([220,158],[100,143]),{fN:A(100,143),fF:A(97,143),faN:68,faF:68}),1.1,.2,'Kontrolliert senken und hochdrücken')
+    ],
+  },
+  weightedCrunch: {
+    view:'side', work:['torso'], props:{mat:true}, bell:'para', bellHands:'shared', poles:{knee:[0,-1],elbow:[1,-.6]},
+    keys:[
+      k(lying({fN:A(183,Y),fF:A(180,Y),hN:T(12,3),hF:T(10,3)}),1.5,.2,'Hantel vor der Brust · Knie gebeugt'),
+      k(lying({aim:[99,148],headAbs:-60,fN:A(183,Y),fF:A(180,Y),hN:T(12,3),hF:T(10,3)}),1.7,.5,'Schulterblätter anheben · ausatmen')
+    ],
+  },
+
   /* ---------------- Core ---------------- */
   plank: {
     view: 'side', work: ['torso'], props: { mat: true }, poles: { elbow: [-0.3, 1] },
@@ -394,6 +423,10 @@ export const MOVES = {
 
 /* ---------- Übungsname → Bewegung ---------- */
 const RULES = [
+  [/reverse[ -]?flys?|reverse[ -]?flies/i, 'reverseFly'],
+  [/pullover/i, 'pullover'],
+  [/liegestütz.*erhöhten füßen/i, 'declinePushup'],
+  [/crunches.*zusatzgewicht/i, 'weightedCrunch'],
   [/kniebeugen? zum stuhl/i, 'chairSquat'],
   [/wandliegestütz/i, 'wallPushup'],
   [/hampelmann|jumping jack/i, 'jumpingJack'],
