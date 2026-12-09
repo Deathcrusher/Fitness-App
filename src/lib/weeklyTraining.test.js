@@ -36,6 +36,11 @@ describe('adaptive weekly training',()=>{
   const c=ctx([{...entry(0,monday),strengthExercises:1},{...entry(1,'2026-12-09'),owner:'connie'}])
   expect(c.completed).toEqual([])
  })
+ it('preserves recovery across a week boundary and resets the base plan',()=>{
+  const c=ctx([entry(2,'2026-12-13')],'2026-12-14')
+  expect(c.resetRegular).toBe(true)
+  expect(c.suggested).toBe('2026-12-15')
+ })
  it('can raise the target again without losing history',()=>{
   expect(ctx([entry(0,monday)],'2026-12-09',3).remaining).toBe(2)
  })

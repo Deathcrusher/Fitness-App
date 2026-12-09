@@ -284,8 +284,9 @@ export default function App() {
     : { key: draftKey, ...draftFor({ log, owner: currentOwner, step: currentStep, setIndex, today, sessionSets: sessionLog[stepIndex] }) }
   const sessionVolume = Object.values(sessionLog).reduce((n, sets) => n + volumeOf(sets || []), 0)
   const weekCount = weekCountOf(personalHistory)
-  const dueDay = nextDueDay(history, person, plan.days.length)
   const weekly = currentOwner==='rene' ? weeklyContext({owner:currentOwner,today,history:personalHistory,customPlans,basePlan:builtinPlans[currentOwner],log,ownerOf:e=>ownerOfEntry(e,customPlans),preference:weekPlans[currentOwner]}) : null
+  const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
+  const weeklyStartBlocked = Boolean(plan.weeklyFor && (!weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.date!==today || plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1))
   const smart = activeWorkout || weekly?.enabled ? null : smartContext({ owner:currentOwner, basePlan:builtinPlans[currentOwner], history:personalHistory, today })
 
   // Kurzbefehle vom Homescreen: Parameter nach dem Start wieder aus der Adresse entfernen
@@ -422,7 +423,7 @@ export default function App() {
   }
 
   function startWorkout() {
-    if (plan.weeklyFor && (!weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.date!==today || plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1)) {
+    if (weeklyStartBlocked) {
       openTab('heute')
       return
     }
@@ -773,7 +774,7 @@ export default function App() {
       return
     }
     const fallback = allPlans[person] ? person : 'connie'
-    const due = nextDueDay(history, fallback, allPlans[fallback].days.length)
+    const due = allPlans[fallback].builtin && weekly?.resetRegular ? 0 : nextDueDay(history, fallback, allPlans[fallback].days.length)
     setDayIndex(due)
     setStepIndex(0)
     setSetIndex(0)
@@ -937,8 +938,9 @@ export default function App() {
                   log={log}
                   history={personalHistory}
                   pauseSeconds={pauseSeconds}
-                  goal={goal}
-                  weekCount={weekCount}
+                  goal={weekly?.enabled ? weekly.target : goal}
+                  weekCount={weekly?.enabled ? weekly.completed.length : weekCount}
+                  startBlocked={weeklyStartBlocked ? (plan.weeklyFor.date>today ? 'Geplant für '+plan.weeklyFor.date.split('-').reverse().join('.')+'. Du kannst die Einheit an diesem Tag starten.' : 'Bitte erstelle über die Wochenplanung eine aktuelle Einheit.') : ''}
                   onStart={startWorkout}
                   onOpenExercise={(i) => setSheetStep(i)}
                 />
@@ -954,8 +956,8 @@ export default function App() {
                   completed={completedExercises}
                   total={steps.length}
                   sets={lastWorkout?.sets ?? setsDone}
-                  weekCount={weekCount}
-                  goal={goal}
+                  weekCount={weekly?.enabled ? weekly.completed.length : weekCount}
+                  goal={weekly?.enabled ? weekly.target : goal}
                   prs={maintenance ? [] : prs}
                   badges={maintenance ? newBadges.filter(fitnessBadge) : newBadges}
                   name={ownerName}

@@ -29,11 +29,12 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const scale = target===1 ? .5 : target===2 ? .8 : 1
   const deficits = Object.fromEntries(Object.entries(targets).map(([m,v])=>[m,Math.max(0,1-(actual[m]||0)/(v*scale))]))
   const priorities = Object.entries(deficits).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([m])=>MUSCLES[m])
-  const last = entries.filter(e=>e.muscles ? Object.values(e.muscles).some(v=>v>0) : e.sets>0).map(e=>e.date).sort().at(-1)
+  const last = history.filter(e=>e.date<=today && ownerOf(e)===owner && (e.muscles ? Object.values(e.muscles).some(v=>v>0) : e.sets>0)).map(e=>e.date).sort().at(-1)
   const earliest = last ? shiftDate(last,2) : today
   const suggested = earliest>today ? earliest : today
   const remaining = Math.max(0,target-completed.length)
-  return {owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested}
+  const resetRegular = Boolean(preference?.week && preference.week < monday && !main.length)
+  return {owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null
@@ -72,6 +73,6 @@ export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
     return {...s,sets:3,reps:'3 x '+per}
   })]
   const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot:c.completed.length+1}
-  return {id:'weekly-'+c.owner+'-'+c.monday+'-'+weeklyFor.slot+'-'+date,owner:c.owner,name:'Smart Wochenplan',title:'Adaptives Ganzkörpertraining',accent:'green',equipment:basePlan.equipment,weeklyFor,
+  return {id:'weekly-'+c.owner+'-'+c.monday+'-'+c.target+'-'+weeklyFor.slot+'-'+date,owner:c.owner,name:'Smart Wochenplan',title:'Adaptives Ganzkörpertraining',accent:'green',equipment:basePlan.equipment,weeklyFor,
     days:[{title:'Einheit '+weeklyFor.slot+' / '+c.target,focus:'Ganzkörper · Wochen-Ausgleich',tone:'Drei Sätze je Übung. Fokus: '+(c.priorities.join(', ')||'ausgewogener Ganzkörperaufbau')+'. Keine erzwungenen Gewichtssprünge.',steps}]}
 }
