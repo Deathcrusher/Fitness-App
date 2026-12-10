@@ -34,7 +34,7 @@ const categoryOf = (type) => ({
   cardio: 'Cardio', recovery: 'Erholung',
 }[type] || 'Training')
 
-export default function WorkoutOverview({ programKey, plan, day, dayIndex, steps, imagePerson, owner, log, history, pauseSeconds, goal, weekCount, onStart, onOpenExercise }) {
+export default function WorkoutOverview({ programKey, plan, day, dayIndex, steps, imagePerson, owner, log, history, pauseSeconds, goal, weekCount, onStart, onOpenExercise, startBlocked }) {
   const minutes = estimateMinutes(steps, pauseSeconds, history, owner)
   const lastSameDay = [...history].reverse().find((e) => e.programId === programKey && e.dayIndex === dayIndex)
   const strength = steps.filter(isLoggable).length
@@ -61,11 +61,12 @@ export default function WorkoutOverview({ programKey, plan, day, dayIndex, steps
           {steps.some(s=>s.type==='warmup') && <span><strong>+ {steps.filter(s=>s.type==='warmup').length} Warm-up</strong></span>}
           {goal > 0 && <span><Target size={17} /> <strong>{Math.min(weekCount, goal)} / {goal} Woche</strong></span>}
         </div>
-        <button className="primaryAction big ovStart" onClick={onStart}>
+        <button className="primaryAction big ovStart" onClick={onStart} disabled={Boolean(startBlocked)}>
           <span className="ovStartIcon"><Play size={18} fill="currentColor" /></span>
           Training starten
           <ArrowUpRight className="ovStartArrow" size={19} />
         </button>
+        {startBlocked && <p className="ovHeroTone">{startBlocked}</p>}
         {day.tone && <p className="ovHeroTone">{day.tone}</p>}
       </section>
 

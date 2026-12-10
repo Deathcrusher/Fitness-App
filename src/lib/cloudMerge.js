@@ -61,6 +61,7 @@ export function mergeFitflowData(local, remote) {
   mergeJSON('fitflow-body-v1', mergeBody, {})
   mergeJSON(NUTRITION_KEY, mergeVersioned, {})
   mergeJSON(NUTRITION_GOALS_KEY, mergeVersioned, {})
+  mergeJSON('fitflow-week-plan-v1', mergeVersioned, {})
   for (const key of ['fitflow-custom-plans-v1', 'fitflow-sets-v1', 'fitflow-videos-v1']) {
     if (a[key] != null || b[key] != null) {
       out[key] = str({ ...object(parse(b[key], {})), ...object(parse(a[key], {})) })

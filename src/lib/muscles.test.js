@@ -39,6 +39,10 @@ describe('workoutMuscles', () => {
     expect(out.abs).toBe(3)
     expect(out.back).toBeUndefined()
   })
+  it('credits actually logged sets even if an exercise was subsequently skipped',()=>{
+    const out=workoutMuscles(steps,{2:'skipped'},{2:[{w:10,r:10}]})
+    expect(out.back).toBe(1)
+  })
 })
 
 describe('muscleSetsFor', () => {

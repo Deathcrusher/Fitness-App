@@ -84,6 +84,8 @@ import { ENERGY_ID, ENERGY_MODES, energyPlan, workSecondsFor } from './lib/energ
 import { CORE_SPECIAL_ID, coreSpecial } from './lib/coreSpecial'
 import { nextDueDay } from './lib/schedule'
 import { smartContext, buildSmartPlan } from './lib/smartTraining'
+import { WEEK_PLAN_KEY, loadWeekPlans, weeklyContext, buildWeeklyPlan } from './lib/weeklyTraining'
+import WeeklyPlanner from './components/WeeklyPlanner'
 import { COUNTDOWN_FROM, coachEnabled, countWord, say, setCoachEnabled, unlockCoach } from './lib/coach'
 import { newlyUnlocked } from './lib/achievements'
 import { workoutMuscles } from './lib/muscles'
@@ -124,6 +126,7 @@ export default function App() {
   const [customPlans, setCustomPlans] = useState(loadCustomPlans)
   const [videos, setVideos] = useState(loadVideos)
   const [history, setHistory] = useState(loadHistory)
+  const [weekPlans, setWeekPlans] = useState(loadWeekPlans)
   const [energyMode, setEnergyMode] = useState(() => { try { const m = localStorage.getItem('fitflow-energy-mode-v1'); return Object.hasOwn(ENERGY_MODES,m) ? m : 'normal' } catch { return 'normal' } })
   const energyPreset = energyPlan(energyMode)
   const allPlans = { ...builtinPlans, ...customPlans, [ENERGY_ID]: energyPreset, [CORE_SPECIAL_ID]: coreSpecial }
@@ -281,8 +284,10 @@ export default function App() {
     : { key: draftKey, ...draftFor({ log, owner: currentOwner, step: currentStep, setIndex, today, sessionSets: sessionLog[stepIndex] }) }
   const sessionVolume = Object.values(sessionLog).reduce((n, sets) => n + volumeOf(sets || []), 0)
   const weekCount = weekCountOf(personalHistory)
-  const dueDay = nextDueDay(history, person, plan.days.length)
-  const smart = activeWorkout ? null : smartContext({ owner:currentOwner, basePlan:builtinPlans[currentOwner], history:personalHistory, today })
+  const weekly = currentOwner==='rene' ? weeklyContext({owner:currentOwner,today,history:personalHistory,customPlans,basePlan:builtinPlans[currentOwner],log,ownerOf:e=>ownerOfEntry(e,customPlans),preference:weekPlans[currentOwner]}) : null
+  const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
+  const weeklyStartBlocked = Boolean(plan.weeklyFor && (!weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.date!==today || plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1))
+  const smart = activeWorkout || weekly?.enabled ? null : smartContext({ owner:currentOwner, basePlan:builtinPlans[currentOwner], history:personalHistory, today })
 
   // Kurzbefehle vom Homescreen: Parameter nach dem Start wieder aus der Adresse entfernen
   useEffect(() => {
@@ -343,6 +348,10 @@ export default function App() {
   useEffect(() => { persist(CUSTOM_KEY, customPlans) }, [customPlans])
   useEffect(() => { persist(VIDEOS_KEY, videos) }, [videos])
   useEffect(() => { persist(HISTORY_KEY, history) }, [history])
+  useEffect(() => { persist(WEEK_PLAN_KEY, weekPlans) }, [weekPlans])
+  useEffect(() => {
+    if (!activeWorkout && plan.weeklyFor && plan.weeklyFor.week !== weekly?.monday) setPerson(currentOwner)
+  }, [activeWorkout, plan.weeklyFor, weekly?.monday, currentOwner])
   useEffect(() => { persist(SETS_KEY, setsOverrides) }, [setsOverrides])
   useEffect(() => { persist(GEAR_KEY, gear) }, [gear])
   useEffect(() => { saveBody(body) }, [body])
@@ -414,6 +423,10 @@ export default function App() {
   }
 
   function startWorkout() {
+    if (weeklyStartBlocked) {
+      openTab('heute')
+      return
+    }
     ensureAudio()
     unlockCoach()
     setOverview(false)
@@ -509,6 +522,8 @@ export default function App() {
       volume: Math.round(volume),
       records: prs.length,
       muscles,
+      strengthExercises: steps.filter((s,i)=>['upper','lower','core'].includes(s.type) && done[i]===true).length,
+      ...(plan.weeklyFor ? {weeklyFor:plan.weeklyFor} : {}),
       ...(plan.smartFor?.date === completedDate && steps.filter((s,i)=>['upper','lower','core'].includes(s.type) && done[i]===true).length >= 3 ? { smartFor:plan.smartFor } : {}),
     }
     if (!history.some((e) => e.key === completionKey)) setNewBadges(newlyUnlocked(personalHistory, [...personalHistory, entry], goal).filter(b => !maintenance || fitnessBadge(b)))
@@ -690,6 +705,22 @@ export default function App() {
     setTab('training')
   }
 
+  function changeWeekTarget(target) {
+    if (activeWorkout || !weekly) return
+    setWeekPlans(old=>({...old,[currentOwner]:{week:weekly.monday,target,updatedAt:new Date().toISOString()}}))
+    if (plan.weeklyFor) setPerson(currentOwner)
+  }
+
+  function openWeekly(date) {
+    if (activeWorkout || !weekly) return
+    const p=buildWeeklyPlan({context:weekly,basePlan:builtinPlans[currentOwner],date})
+    if(!p)return
+    setCustomPlans(cp=>({...cp,[p.id]:p}))
+    setPerson(p.id)
+    selectDay(0,p)
+    openTab('training')
+  }
+
   function openSmart(mode, ready) {
     if (activeWorkout || !smart) return
     const p = buildSmartPlan({ context:smart, basePlan:builtinPlans[currentOwner], mode, ready })
@@ -743,7 +774,7 @@ export default function App() {
       return
     }
     const fallback = allPlans[person] ? person : 'connie'
-    const due = nextDueDay(history, fallback, allPlans[fallback].days.length)
+    const due = allPlans[fallback].builtin && weekly?.resetRegular ? 0 : nextDueDay(history, fallback, allPlans[fallback].days.length)
     setDayIndex(due)
     setStepIndex(0)
     setSetIndex(0)
@@ -845,7 +876,7 @@ export default function App() {
   const ownerName = builtinPlans[currentOwner]?.name || currentOwner
 
   const builtinEntries = Object.entries(builtinPlans)
-  const customEntries = Object.entries({ ...customPlans, [ENERGY_ID]: energyPreset, [CORE_SPECIAL_ID]: coreSpecial }).filter(([, p]) => (p.owner || 'connie') === currentOwner)
+  const customEntries = Object.entries({ ...customPlans, [ENERGY_ID]: energyPreset, [CORE_SPECIAL_ID]: coreSpecial }).filter(([, p]) => (p.owner || 'connie') === currentOwner && !p.weeklyFor)
 
   const openTab = (key) => { setView('train'); setTab(key); window.scrollTo(0,0) }
   const openPrograms = () => { if(activeWorkout)return;setBuilderOwner(currentOwner);setView('build');window.scrollTo(0,0) }
@@ -866,9 +897,10 @@ export default function App() {
 
       {view === 'train' ? (
         <>
-          {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);openTab('training')}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
+          {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);openTab('training')}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} weekly={weekly} weeklyPanel={weekly && !activeWorkout ? <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/> : null} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
           {tab === 'ernaehrung' && <Nutrition key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>setNutrition(old=>removeMeal(old,currentOwner,id))} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
+          {tab === 'training' && !activeWorkout && weekly && <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
           {tab === 'training' && !activeWorkout && <ProgramPicker
             plan={plan}
             person={person}
@@ -906,8 +938,9 @@ export default function App() {
                   log={log}
                   history={personalHistory}
                   pauseSeconds={pauseSeconds}
-                  goal={goal}
-                  weekCount={weekCount}
+                  goal={weekly?.enabled ? weekly.target : goal}
+                  weekCount={weekly?.enabled ? weekly.completed.length : weekCount}
+                  startBlocked={weeklyStartBlocked ? (plan.weeklyFor.date>today ? 'Geplant für '+plan.weeklyFor.date.split('-').reverse().join('.')+'. Du kannst die Einheit an diesem Tag starten.' : 'Bitte erstelle über die Wochenplanung eine aktuelle Einheit.') : ''}
                   onStart={startWorkout}
                   onOpenExercise={(i) => setSheetStep(i)}
                 />
@@ -923,14 +956,14 @@ export default function App() {
                   completed={completedExercises}
                   total={steps.length}
                   sets={lastWorkout?.sets ?? setsDone}
-                  weekCount={weekCount}
-                  goal={goal}
+                  weekCount={weekly?.enabled ? weekly.completed.length : weekCount}
+                  goal={weekly?.enabled ? weekly.target : goal}
                   prs={maintenance ? [] : prs}
                   badges={maintenance ? newBadges.filter(fitnessBadge) : newBadges}
                   name={ownerName}
                   muscles={lastWorkout?.muscles}
                   onStats={() => setTab('fortschritt')}
-                  onRestart={plan.smartFor ? ()=>{setPerson(currentOwner);openTab('heute')} : resetWorkout}
+                  onRestart={plan.smartFor || plan.weeklyFor ? ()=>{setPerson(currentOwner);openTab('heute')} : resetWorkout}
                 />
               ) : (
                 <>

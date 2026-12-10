@@ -20,8 +20,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Dependency vulnerability audit
-        run: npm audit --audit-level=high
+        id: install
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Dependency vulnerability audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --audit-level=high

@@ -99,8 +99,8 @@ const round = (map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k
 export function workoutMuscles(steps, done, sessionLog, setsOf) {
   const out = {}
   steps.forEach((step, i) => {
-    if (done[i] !== true) return
     const logged = (sessionLog[i] || []).filter(Boolean).length
+    if (done[i] !== true && !logged) return
     addMuscles(out, musclesOf(step), logged || plannedSets(step, setsOf?.(step)))
   })
   return round(out)
