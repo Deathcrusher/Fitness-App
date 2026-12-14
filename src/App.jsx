@@ -718,7 +718,7 @@ export default function App() {
     setCustomPlans(cp=>({...cp,[p.id]:p}))
     setPerson(p.id)
     selectDay(0,p)
-    openTab('training')
+    showSession()
   }
 
   function openSmart(mode, ready) {
@@ -728,7 +728,7 @@ export default function App() {
     setCustomPlans(cp => ({ ...cp, [p.id]:p }))
     setPerson(p.id)
     selectDay(0,p)
-    openTab('training')
+    showSession()
   }
 
   function openGenerator() {
@@ -879,13 +879,21 @@ export default function App() {
   const customEntries = Object.entries({ ...customPlans, [ENERGY_ID]: energyPreset, [CORE_SPECIAL_ID]: coreSpecial }).filter(([, p]) => (p.owner || 'connie') === currentOwner && !p.weeklyFor)
 
   const openTab = (key) => { setView('train'); setTab(key); window.scrollTo(0,0) }
+  const sessionRef = useRef(null)
+  function showSession() {
+    openTab('training')
+    if (!activeWorkout) requestAnimationFrame(() => {
+      sessionRef.current?.focus({preventScroll:true})
+      sessionRef.current?.scrollIntoView({block:'start'})
+    })
+  }
   const openPrograms = () => { if(activeWorkout)return;setBuilderOwner(currentOwner);setView('build');window.scrollTo(0,0) }
   const switchProfile = (key) => { if(!activeWorkout && key!==currentOwner)setPerson(key) }
   const activeNav = view==='build' || ['timer','mehr'].includes(tab) ? 'mehr' : tab
   return (
     <main className={`app ${plan.accent} withTabbar ff3App ${maintenance?'ff3Balance':'ff3Strength'}${activeWorkout && tab==='training' && view==='train'?' ff3Focus':''}`}>
       <nav className="topnav" aria-label="Hauptnavigation">
-        <span className="brand"><BrandMark /> <span>Fit<span className="ffBrandEmphasis">Flow</span></span><span className="ffBrandStudio">{APP_VERSION}</span></span>
+        <span className="brand"><BrandMark /> <span>Fit<span className="ffBrandEmphasis">Flow</span></span></span>
         <div className="topActions">
           <ProfileSwitcher owner={currentOwner} entries={builtinEntries} disabled={activeWorkout||view==='build'} onChange={switchProfile}/>
           <CloudSyncIndicator onOpen={() => setSettingsOpen(true)} />
@@ -895,17 +903,33 @@ export default function App() {
         </div>
       </nav>
 
+      <nav className="bottomnav ff3Nav" aria-label="Bereiche">
+        {[
+          ['heute', House, 'Heute'],
+          ['training', Dumbbell, 'Training'],
+          ['uebungen', ListChecks, 'Übungen'],
+          ['ernaehrung', Utensils, 'Ernährung'],
+          ['fortschritt', ChartColumn, 'Statistik'],
+          ['mehr', Ellipsis, 'Mehr'],
+        ].map(([key, Icon, label]) => (
+          <button key={key} className={activeNav === key ? 'active' : ''} aria-current={activeNav===key?'page':undefined} onClick={() => openTab(key)}>
+            <Icon size={22} strokeWidth={activeNav === key ? 2.3 : 1.8} /> <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+
       {view === 'train' ? (
         <>
-          {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);openTab('training')}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} weekly={weekly} weeklyPanel={weekly && !activeWorkout ? <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/> : null} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
+          {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);showSession()}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} weekly={weekly} weeklyPanel={weekly && !activeWorkout ? <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/> : null} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
           {tab === 'ernaehrung' && <Nutrition key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>setNutrition(old=>removeMeal(old,currentOwner,id))} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
-          {tab === 'training' && !activeWorkout && weekly && <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
+
           {tab === 'training' && !activeWorkout && <ProgramPicker
             plan={plan}
             person={person}
             owner={currentOwner}
             builtinEntries={builtinEntries}
+            planner={weekly && <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
             showProfiles={false}
             customEntries={customEntries}
             dayIndex={dayIndex}
@@ -917,16 +941,16 @@ export default function App() {
             onEnergyMode={overview && phase !== 'done' ? changeEnergyMode : null}
           />}
           {['uebungen','timer'].includes(tab) && <header className="ffSubPageHead">
-            <span className="ffPageEyebrow"><span className="ffEyebrowDot" /> FITFLOW / STUDIO</span>
-            <h1>{tab === 'fortschritt' ? 'Dein Fortschritt.' : tab === 'uebungen' ? 'Alle Übungen.' : 'Dein Timer.'}</h1>
-            <p>{tab === 'fortschritt' ? 'Jede Wiederholung zählt. Hier siehst du deine Entwicklung.' : tab === 'uebungen' ? 'Dein Trainingsablauf auf einen Blick.' : 'Konzentrier dich auf deinen Rhythmus.'}</p>
+
+            <h1>{tab === 'fortschritt' ? 'Dein Fortschritt.' : tab === 'uebungen' ? 'Übungen' : 'Timer'}</h1>
+            <p>{tab === 'fortschritt' ? 'Jede Wiederholung zählt. Hier siehst du deine Entwicklung.' : tab === 'uebungen' ? 'Wähle eine Übung für die Anleitung.' : 'Konzentrier dich auf deinen Rhythmus.'}</p>
           </header>}
 
           {tab === 'training' && activeWorkout && <div className="ff3ActiveHeader"><span>{plan.builtin?'Grundtraining':plan.name} · {day.title}</span><button onClick={()=>openTab('uebungen')}><ListChecks size={17}/> Übungen</button></div>}
           {tab === 'training' && (
           <section className="dashboard singleCol">
             {overview && phase !== 'done' ? (
-              <article className="sessionCard overviewCard">
+              <article className="sessionCard overviewCard" ref={sessionRef} tabIndex={-1} aria-label="Training starten und Übungen ansehen">
                 <WorkoutOverview
                   programKey={person}
                   plan={plan}
@@ -1223,21 +1247,6 @@ export default function App() {
           />
         </section>
       )}
-
-      <nav className="bottomnav ff3Nav" aria-label="Bereiche">
-        {[
-          ['heute', House, 'Heute'],
-          ['training', Dumbbell, 'Training'],
-          ['uebungen', ListChecks, 'Übungen'],
-          ['ernaehrung', Utensils, 'Ernährung'],
-          ['fortschritt', ChartColumn, 'Statistik'],
-          ['mehr', Ellipsis, 'Mehr'],
-        ].map(([key, Icon, label]) => (
-          <button key={key} className={activeNav === key ? 'active' : ''} aria-current={activeNav===key?'page':undefined} onClick={() => openTab(key)}>
-            <Icon size={22} strokeWidth={activeNav === key ? 2.3 : 1.8} /> <span>{label}</span>
-          </button>
-        ))}
-      </nav>
 
       {linkTarget && (
         <div className="modalOverlay" onClick={() => setLinkTarget(null)}>

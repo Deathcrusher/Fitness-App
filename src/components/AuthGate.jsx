@@ -58,8 +58,8 @@ export default function AuthGate(){
  }
  async function retry(){setBusy(true);setError('');try{await unlock()}catch{setError('Zugang nicht verfügbar. Bitte erneut anmelden.')}finally{setBusy(false)}}
  if(state==='ready')return <ErrorBoundary version={__APP_VERSION__}><App/></ErrorBoundary>
- return <main className="ffAuthScreen"><section className="ffAuthBrand"><img src="/icon-192-ff.png" alt="" width="68" height="68"/><div><strong>FitFlow<span>.</span></strong><small>PRIVATE TRAINING STUDIO</small></div></section>
- <section className="ffAuthCard"><span className="ffAuthLock"><LockKeyhole size={22}/></span><h1>{state==='checking'?'Willkommen zurück.':'Dein Training.\nDein Zugang.'}</h1><p>{state==='checking'?'Dein privater Zugang wird überprüft.':'Melde dich mit deinem bestehenden Cloud-Konto an.'}</p>
+ return <main className="ffAuthScreen"><div className="skyline" aria-hidden="true"><i/><b/><span/></div><section className="ffAuthBrand"><img src="/icon-192-ff.png" alt="" width="68" height="68"/><div><strong>FitFlow<span>.</span></strong></div></section>
+ <section className="ffAuthCard"><h1>{state==='checking'?'Willkommen zurück.':'Willkommen zurück'}</h1><p>{state==='checking'?'Dein privater Zugang wird überprüft.':'Melde dich mit deinem FitFlow-Konto an.'}</p>
  {state==='checking'?<div role="status" className="ffAuthChecking">Zugang wird geprüft …</div>:<form onSubmit={submit}><label>E-Mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@beispiel.at"/></label><label>Passwort<div className="ffAuthPassword"><input type={show?'text':'password'} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Dein Passwort"/><button type="button" aria-label={show?'Passwort verbergen':'Passwort anzeigen'} onClick={()=>setShow(v=>!v)}>{show?<EyeOff size={20}/>:<Eye size={20}/>}</button></div></label>
  {error&&<p className="ffAuthError" role="alert">{error}</p>}
  <button className="ffAuthSubmit" disabled={busy} type="submit">{busy?'Anmeldung …':'Anmelden'}<ArrowRight size={21}/></button>

@@ -1,34 +1,31 @@
 import React, { useEffect, useState } from 'react'
-import { ChevronDown, ChevronUp, Dumbbell, Plus, Sparkles, Check, MoveUpRight, CalendarDays } from 'lucide-react'
+import { ChevronDown, ChevronUp, Dumbbell, Plus, Sparkles, Check, CalendarDays } from 'lucide-react'
 
 import { ENERGY_ID, ENERGY_MODES } from '../lib/energyPlan'
 import { CORE_SPECIAL_ID } from '../lib/coreSpecial'
 import { goalFor, isMaintenance } from '../lib/fitnessGoals'
 
 // The program and day selectors only appear on the actual workout screen.
-export default function ProgramPicker({ plan, person, owner, builtinEntries, customEntries, dayIndex, dueDay, onPerson, onNewProgram, onDay, energyMode, onEnergyMode, showProfiles = true }) {
+export default function ProgramPicker({ plan, person, owner, builtinEntries, customEntries, dayIndex, dueDay, onPerson, onNewProgram, onDay, energyMode, onEnergyMode, planner, showProfiles = true }) {
   const specialEntries = customEntries.filter(([key, item]) =>
     key === 'chat-arm-special-20261122' || item.name === 'Arme Spezial' || key === CORE_SPECIAL_ID)
   const energyEntry = customEntries.find(([key]) => key === ENERGY_ID)
   const otherEntries = customEntries.filter(([key]) => key !== ENERGY_ID && !specialEntries.some(([special]) => special === key))
-  const [showOthers, setShowOthers] = useState(() => otherEntries.some(([key]) => key === person))
+  const otherSelected = otherEntries.some(([key]) => key === person)
+  const [showOthers, setShowOthers] = useState(otherSelected)
 
   useEffect(() => {
-    if (otherEntries.some(([key]) => key === person)) setShowOthers(true)
-  }, [person])
+    if (otherSelected) setShowOthers(true)
+  }, [person, otherSelected])
 
   return (
     <>
       <header className="pageHead ffPageHead">
-        <div className="ffPageEyebrow"><span className="ffEyebrowDot" /> FITFLOW / TRAINING STUDIO</div>
         <div className="ffPageTitleRow">
-          <div>
-            <h1>{person === ENERGY_ID ? 'Finde deine ' : isMaintenance(owner) ? 'Bleib ' : 'Werde '}<span>{person === ENERGY_ID ? 'Balance.' : isMaintenance(owner) ? 'fit.' : 'stärker.'}</span></h1>
-            <p>{goalFor(owner,person).label} · Dein Training. Dein Tempo.</p>
-          </div>
-          <span className="ffPageCorner" aria-hidden="true"><MoveUpRight size={29} /></span>
+          <div><h1>Training</h1><p>{goalFor(owner,person).label}</p></div>
         </div>
       </header>
+      {planner}
 
       {showProfiles && <div className="segmented personSeg ffPersonSeg" role="tablist" aria-label="Person wählen">
         {builtinEntries.map(([key, item]) => (
