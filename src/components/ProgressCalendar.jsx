@@ -193,8 +193,8 @@ export default function ProgressCalendar({ history, goal = 3, log = {}, owner, o
     <section className="progressDashboard" aria-label="Trainingsfortschritt">
       <div className="progressIntro">
         <div>
-          <p className="eyebrow"><CalendarCheck2 size={16} /> Dein Fortschritt</p>
-          <h2>{ownerName ? ownerName + ' · ' : ''}{profile.title}</h2>
+          <h1>Statistik</h1>
+          <p>{ownerName} · {profile.title}</p>
           <p><strong>{profile.label}</strong> · {profile.description}</p>
         </div>
       </div>

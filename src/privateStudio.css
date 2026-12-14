@@ -16,15 +16,16 @@
 .ff3App .topActions .themeToggle,.ff3App .topActions .ffSyncIndicator{display:flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;border:1px solid var(--line);border-radius:15px;background:var(--surface);color:var(--ink-soft);padding:0 11px;box-shadow:none}
 .ff3App .topActions .ffSyncIndicator.saved{color:var(--accent-strong)}
 .ff3App .topActions .ffSyncIndicator i{display:none}
-.ffAuthScreen{min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 75% 0%,#294a34 0%,#13271c 43%,#0e1b13 100%);color:#edf6ed;display:grid;align-content:center;justify-items:center;gap:24px;padding:calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))}
+.ffAuthScreen{min-height:100vh;min-height:100dvh;position:relative;isolation:isolate;background:var(--ridge);color:#edf6ed;display:grid;align-content:center;justify-items:center;gap:24px;padding:calc(176px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))}
 .ffAuthBrand{display:flex;align-items:center;gap:13px;width:min(100%,410px)}
-.ffAuthBrand img{border-radius:19px}
+.ffAuthScreen .skyline{height:min(24%,180px);z-index:-1}
+.ffAuthBrand img{width:46px;height:46px;border-radius:14px}
 .ffAuthBrand strong{display:block;font-size:32px;letter-spacing:-.06em}
 .ffAuthBrand strong span{color:#c8f879}
 .ffAuthBrand small{font-size:10px;font-weight:750;letter-spacing:.12em;color:#a8c3ad}
-.ffAuthCard{width:min(100%,410px);background:#f7f8f3;color:#17251b;border-radius:29px;padding:26px;display:grid;gap:14px;box-shadow:0 22px 60px #0003}
+.ffAuthCard{width:min(100%,410px);background:#f7f8f3;color:#17251b;border-radius:20px;padding:24px;display:grid;gap:14px;min-width:0}
 .ffAuthLock{width:47px;height:47px;border-radius:15px;background:#e2eddd;color:#286545;display:grid;place-items:center}
-.ffAuthCard h1{font-size:clamp(30px,7vw,42px);letter-spacing:-.065em;white-space:pre-line;line-height:1.04;margin:0}
+.ffAuthCard h1{font-size:29px;letter-spacing:-.035em;white-space:pre-line;line-height:1.04;margin:0}
 .ffAuthCard p{font-size:14px;line-height:1.5;color:#627269;margin:0}
 .ffAuthCard form{display:grid;gap:15px;margin-top:4px}
 .ffAuthCard label{display:grid;gap:6px;font-size:13px;font-weight:750}

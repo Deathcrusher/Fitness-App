@@ -112,14 +112,7 @@ html[data-theme="dark"] .ff3App.ff3Strength{--accent:#7bcaaa;--accent-strong:#b4
 .ff4Welcome>div{min-width:0}
 .ff4ProfileTag{display:flex;align-items:center;gap:7px;min-height:39px;padding:8px 10px;border:1px solid var(--line);border-radius:100px;background:var(--surface);color:var(--accent-strong);font-size:12px;font-weight:720;cursor:pointer;white-space:nowrap}
 .ff4ProfileTag:disabled{cursor:default;opacity:.75}
-.ff3Hero.ff4Workout{gap:20px;padding:26px;min-height:300px;border-radius:28px;background:linear-gradient(128deg,#10291e 0%,#173e2e 70%,#244e3a);box-shadow:0 14px 34px rgba(17,39,28,.16)}
-.ff3Balance .ff3Hero.ff4Workout{background:linear-gradient(128deg,#2c223d,#453451 65%,#584164);box-shadow:0 14px 34px rgba(41,28,55,.16)}
 .ff4Workout::after{display:none}
-.ff4HeroArt{position:absolute;z-index:-1;right:-32px;top:20px;width:230px;height:255px;overflow:hidden;pointer-events:none;color:var(--ff3-bright);opacity:.30;mask-image:linear-gradient(to left,#000 35%,transparent 100%)}
-.ff4HeroArt>span{font-weight:900;font-size:180px;letter-spacing:-.12em;position:absolute;right:0;top:-22px;line-height:1;color:transparent;-webkit-text-stroke:1px var(--ff3-bright)}
-.ff4HeroArt>svg{position:absolute;right:16px;top:77px;width:130px;height:130px;transform:rotate(-24deg);opacity:.68}
-.ff4HeroArt i,.ff4HeroArt b{position:absolute;width:210px;height:210px;border:1px solid currentColor;border-radius:50%;right:-80px;top:24px}
-.ff4HeroArt b{width:260px;height:260px;right:-105px;top:0;opacity:.4}
 .ff3HeroTop>span:first-child{display:flex;gap:8px;align-items:center}
 .ff3HeroTop>span:first-child i{height:7px;width:7px;background:var(--ff3-bright);border-radius:50%;box-shadow:0 0 0 4px rgba(255,255,255,.08)}
 .ff4HeroIndex{font-size:10px;opacity:.7;letter-spacing:.1em}
@@ -220,9 +213,6 @@ html[data-theme="dark"] .ff3Week .done{color:var(--bg)}
  .ff3Home{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:stretch}
  .ff3Home>.ff4Workout{grid-row:span 2;align-content:space-between;min-height:100%}
  .ff3Home>.ff3ProfilePanel{grid-column:1/-1}
- .ff3Home .ff4HeroArt{width:320px;height:400px;right:-38px;top:75px}
- .ff3Home .ff4HeroArt>span{font-size:245px}
- .ff3Home .ff4HeroArt>svg{width:190px;height:190px;top:100px}
  .ff3Nutrition{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
  .ff3Nutrition>.ff3SectionTitle,.ff3Nutrition>.ff3DateNav{grid-column:1/-1}
  .ff3App .ovList{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -239,9 +229,7 @@ html[data-theme="dark"] .ff3Week .done{color:var(--bg)}
  .ff3App .topActions{gap:5px}
  .ff3Page{gap:13px}
  .ff3Panel{padding:15px;border-radius:21px;gap:13px}
- .ff3Hero.ff4Workout{padding:20px;min-height:280px;gap:16px}
  .ff4HeroCopy{max-width:94%}
- .ff4HeroArt{opacity:.23}
  .ff4ProfileTag{font-size:11px;min-height:35px;padding:6px 8px}
  .ff3Week>div>span{width:33px;height:33px}
  .ff4NutrientRing{width:min(100%,118px)}
@@ -369,3 +357,137 @@ html[data-theme="dark"] .ffDragGhost{background:#2b382f;color:#f4faf4;border-col
 
 .ffDragRowIcons{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
 .ffDragList .stepCopy{min-width:0}
+
+/* Training day */
+.ff3App,.ffAuthScreen {
+  --ridge:#102f2c;
+  --sky:#83c9bf;
+  --haze:#f8eab9;
+  --ff3-bright:#c9f693;
+}
+.ff3App.ff3Balance {
+  --ridge:#29243f;
+  --sky:#b1a3e4;
+  --haze:#ffdbbe;
+  --ff3-bright:#e5d7ff;
+}
+.ff3App .topnav {padding:4px 0 14px;border-bottom:1px solid var(--line);margin:0 auto 18px}
+.ff3App .topActions :is(.themeToggle,.ffSyncIndicator) {background:none;border:0;padding:0 6px}
+.ff3App .topActions {gap:2px}
+.ff3App .ffProfileTrigger {margin-right:4px}
+.ff3App :is(.ff3SectionTitle,.ffPageTitleRow,.ffSubPageHead,.progressIntro) h1 {
+  margin:0;letter-spacing:-.045em;font-size:clamp(30px,5vw,41px);line-height:1.13;font-weight:730
+}
+.ff3App .ff4Welcome {padding:0 0 4px;gap:8px;align-items:center}
+.ff4Welcome .ff3Kicker {font-size:13px;font-weight:550;letter-spacing:0;text-transform:none;color:var(--muted);margin:0 0 5px}
+.ff3App .ff4ProfileTag {background:none;border:0;padding:0;min-height:44px;align-self:end}
+.dayPlan,.dayStats {display:grid;align-content:start;min-width:0;gap:14px;grid-template-columns:minmax(0,1fr)}
+.ff3App .ff4Workout {
+  background:var(--ridge);color:white;box-shadow:none;border-radius:20px;
+  padding:clamp(128px,33vw,190px) clamp(18px,4vw,28px) 20px;gap:16px;
+}
+.skyline {
+  position:absolute;inset:0 0 auto;overflow:hidden;height:clamp(122px,31vw,180px);
+  background:linear-gradient(175deg,var(--sky),var(--haze) 78%);pointer-events:none
+}
+.skyline::before {
+  content:"";position:absolute;top:14%;right:19%;height:39%;aspect-ratio:1;border-radius:50%;
+  background:#fffacc;box-shadow:0 0 55px 16px #fff2aa80
+}
+.skyline i,.skyline b,.skyline span,.skyline::after {position:absolute;inset:0;background:var(--ridge)}
+.skyline i {
+  opacity:.32;clip-path:polygon(0 42%,10% 27%,22% 53%,34% 30%,36% 34%,40% 24%,52% 56%,58% 49%,63% 55%,71% 38%,78% 53%,90% 25%,100% 48%,100% 100%,0 100%)
+}
+.skyline b {
+  opacity:.57;clip-path:polygon(0 31%,8% 48%,12% 41%,26% 64%,31% 57%,44% 72%,54% 54%,56% 55%,63% 36%,68% 50%,72% 47%,81% 65%,100% 32%,100% 100%,0 100%)
+}
+.skyline span {
+  opacity:.76;clip-path:polygon(0 59%,6% 52%,17% 69%,27% 51%,37% 70%,45% 77%,53% 73%,61% 64%,66% 69%,77% 55%,82% 61%,94% 37%,100% 33%,100% 100%,0 100%)
+}
+.skyline::after {
+  content:"";clip-path:polygon(0 44%,9% 66%,23% 78%,35% 83%,46% 92%,57% 81%,67% 78%,76% 68%,86% 61%,100% 42%,100% 100%,0 100%)
+}
+.ff3App .ff4HeroCopy {max-width:100%;overflow-wrap:anywhere}
+.ff4HeroCopy small {color:var(--ff3-bright);font-size:13px;font-weight:650}
+.ff3App .ff4HeroCopy h2 {margin:8px 0 0;font-size:clamp(27px,6.6vw,36px);line-height:1.1;letter-spacing:-.035em;font-weight:720;text-wrap:balance}
+.ff3App .ff3HeroButton {min-height:52px;padding:12px 16px;border-radius:13px;box-shadow:none;font-weight:700}
+.ff3App .ff4Play {width:auto;height:auto;background:none}
+.ff3App .ff3HeroButton:disabled {opacity:.55;cursor:default}
+.ff3App .ff3Panel,.ff3App .planner {border-radius:18px;gap:12px;box-shadow:none}
+.ff3App .ff3Panel h2 {font-size:20px;letter-spacing:-.03em;font-weight:710}
+.ff3App .ff4WeekRing {width:58px;height:58px}
+.ff4WeekRing strong {font-size:21px}
+.ff3App .ff3Week>div>span {width:min(100%,34px);height:auto;aspect-ratio:1}
+.ff3App .ff3Week .today {outline-offset:1px}
+.dayStats .ff4PanelIcon {background:none;width:auto;height:auto}
+.dayStats .ff4NutrientRing {width:100%;aspect-ratio:auto}
+.dayStats .ff4NutrientRing svg {display:none}
+.dayStats .ff4NutrientRing div {display:flex;align-items:baseline;gap:4px;position:static;flex-wrap:wrap;justify-content:center}
+.dayStats .ff4NutrientRing strong {font-size:24px;letter-spacing:-.03em}
+.dayStats .ff4Nutrient {gap:5px}
+.dayStats .ff4NutrientFoot {min-height:0}
+.ff3App .planner {background:var(--surface);border:1px solid var(--line);min-width:0}
+.ff3App>.planner {max-width:1050px;margin:0 auto 16px}
+.planner summary {cursor:pointer;list-style:none}
+.planner summary::-webkit-details-marker {display:none}
+.planner>summary {display:flex;align-items:center;gap:10px;font-weight:660;font-size:15px;min-height:58px;padding:10px 16px}
+.planner>summary svg {color:var(--accent-strong);flex:none}
+.planner>summary small {margin-left:auto;background:var(--accent-soft);color:var(--accent-strong);border-radius:8px;padding:5px 9px}
+.planner[open]>summary svg:last-child {transform:rotate(180deg)}
+.plannerBody,.plannerBody label {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.plannerBody {padding:16px;border-top:1px solid var(--line);font-size:14px;line-height:1.45}
+.plannerBody p,.plannerBody .segmented {margin:0}
+.plannerBody input {min-width:0;width:100%;padding:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;font-size:16px}
+.plannerBody details summary {color:var(--accent-strong);text-decoration:underline;padding:8px 0}
+.ff3App .dayTabsRail {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(88px,29%)),1fr));gap:7px;overflow:visible;padding:0;margin-inline:auto}
+.ff3App .dayTabsRail button {min-width:0;width:100%;padding:10px;display:flex;flex-direction:column;align-items:start;gap:6px;box-shadow:none}
+.ff3App .dayTabsRail button :is(strong,span) {font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;text-align:left;display:block;width:100%}
+.ff3App .dayTabsRail button span {font-size:12px}
+.ff3App .dayTabsRail .dueBadge {position:static;display:block;margin:4px 0 0;width:fit-content;white-space:normal}
+.ff3App .ovHero {background:var(--ridge);border-radius:18px;box-shadow:none}
+.ff3App .ovHero::after,.ff3App .ovHero::before {display:none}
+.ff3App .ovHero .primaryAction.ovStart {background:var(--ff3-bright);color:#152520;box-shadow:none;min-height:52px}
+.ff3App .ovHeroTitle h2 {font-size:34px}
+.ff3App .ff3More button {border-radius:0;background:none;border:0;border-bottom:1px solid var(--line);padding:16px 0}
+.ff3App .ff3More button:last-child {border:0}
+.ff3App .ff3More {gap:0;padding-block:4px}
+.ff3App .bottomnav.ff3Nav {bottom:0;border-radius:0;width:100%;max-width:none;box-shadow:0 -1px var(--line);border:0;background:var(--surface);padding:6px 4px calc(5px + env(safe-area-inset-bottom))}
+.ff3App .ff3Nav button {border-radius:11px}
+.ff3App button:focus-visible,.ff3App summary:focus-visible {outline:3px solid var(--accent);outline-offset:2px}
+@media(min-width:760px) {
+  .ff3App .bottomnav.ff3Nav {
+    position:sticky;top:0;bottom:auto;left:auto;transform:none;width:100%;max-width:1050px;margin:0 auto 26px;
+    background:var(--bg);box-shadow:none;padding:8px 0;border-bottom:1px solid var(--line)
+  }
+  .ff3App .topnav {margin-bottom:0;border:none;z-index:60;padding-bottom:4px}
+  .ff3App .ff3Nav button {display:flex;flex-direction:row;gap:8px;min-height:44px;align-items:center;justify-content:center}
+  .ff3App .ff3Nav button span {font-size:14px}
+  .ff3App .ff3Nav button svg {width:19px}
+  .ff3App .ff3Home {gap:20px;align-items:start;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .ff3App .ff3Nutrition {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .ff3Nutrition>:is(.ff3SectionTitle,.ff3DateNav,.ff4WeekChart) {grid-column:1/-1}
+  .ff3Nutrition .ff4FoodSummary {grid-row:span 2}
+  .ff3App .dayTabsRail {grid-template-columns:repeat(auto-fit,minmax(148px,1fr))}
+  .ff3App .progressStats {grid-template-columns:repeat(4,minmax(0,1fr))}
+  html {scroll-padding-top:72px}
+}
+@media(max-width:759px) {
+  html {scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+  .ff3App .ff3Nav button span {font-size:clamp(9px,2.7vw,12px)}
+}
+@media(max-width:370px) {
+  .ff3App .ffProfileName,.ff3App .ff4ProfileTag>svg:first-child {display:none}
+  .ff3App .ffProgramChoices {grid-template-columns:1fr}
+  .ff3App .dayTabsRail button {padding:7px}
+  .ff3App .ff4ProfileTag {font-size:11px}
+}
+.ff3App .overviewCard {scroll-margin-top:12px}
+.ff3App .ff3Nav button:hover:not(.active),.ff3App .planner>summary:hover {color:var(--accent-strong)}
+.ff3App .ff3HeroButton:active:not(:disabled) {filter:brightness(.93)}
+.ff3App .plannerBody .segmented button {min-height:44px}
+.ff3App .plannerBody .segmented button.active {background:var(--accent-strong);color:var(--bg)}
+.ff3App .dayStats .ff4NutrientRing strong {overflow-wrap:anywhere}
+@media(min-width:760px) {
+  .ff3App .bottomnav.ff3Nav {right:auto}
+  .ff3App .ff3Nutrition>.ff3Panel:not(.ff4WeekChart,.ff4FoodSummary) {grid-column:2}
+}
