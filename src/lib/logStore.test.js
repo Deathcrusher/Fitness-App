@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { builtinPlans } from './plans'
 import {
-  baseName, draftFor, estimateMinutes, isLoggable, isRecord, suggestion, targetRange, upsertEntry, volumeOf,
+  baseName, comebackOf, lastEntry, draftFor, estimateMinutes, isLoggable, isRecord, suggestion, targetRange, upsertEntry, volumeOf,
 } from './logStore'
 
 const rudern = { type: 'upper', name: 'Rudern', reps: '3 x 10', detail: 'Hanteln zum Körper ziehen.' }
@@ -99,4 +99,16 @@ describe('Hilfsfunktionen', () => {
     expect(min).toBeGreaterThanOrEqual(20)
     expect(min).toBeLessThanOrEqual(30)
   })
+})
+
+it('uses the Saturday overhead extension for both names without merging other exercises or profiles',()=>{
+  const log={
+    'rene::Trizepsstrecken':[entry('2026-11-22',[{w:8,r:10}])],
+    'rene::Überkopf-Trizepsstrecken':[entry('2026-12-12',[{w:10,r:12}])],
+    'connie::Trizepsstrecken':[entry('2026-12-13',[{w:4,r:10}])]
+  }
+  expect(comebackOf(log,'rene','Trizepsstrecken','2026-12-14')).toBeNull()
+  expect(lastEntry(log,'rene','Trizepsstrecken').date).toBe('2026-12-12')
+  expect(lastEntry(log,'rene','Trizepsdrücken')).toBeNull()
+  expect(lastEntry(log,'connie','Überkopf-Trizepsstrecken')).toBeNull()
 })

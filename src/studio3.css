@@ -584,3 +584,19 @@ html[data-theme="dark"] .ffDragGhost{background:#2b382f;color:#f4faf4;border-col
   .app.ff3App.ff3Focus.withTabbar {height:100dvh}
   .ff3App.ff3Focus .bottomnav.ff3Nav {position:relative;inset:auto;transform:none;margin:0 auto 12px}
 }
+
+.weekAhead {max-width:1050px;margin:14px auto;display:grid;gap:8px;width:100%;min-width:0}
+.weekAhead h3 {font-size:16px;margin:0 0 3px}
+.ff3App .weekSlot {background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
+.ff3App .weekSlot>summary {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:14px;list-style:none;cursor:pointer;text-decoration:none;color:var(--ink);font-size:14px;line-height:1.45}
+.weekSlot summary::-webkit-details-marker {display:none}
+.weekSlot summary small {display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.weekSlot summary svg {flex:none;color:var(--accent-strong)}
+.weekSlot[open] summary svg {transform:rotate(180deg)}
+.weekSlot[open] summary {background:var(--accent-soft);border-radius:13px 13px 0 0}
+.ff3App .weekSlot p {padding:10px 14px 0;margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.weekSlot ol {list-style:none;padding:0 14px 8px;margin:0}
+.weekSlot li {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,38%);gap:7px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.weekSlot li:last-child {border:none}
+.weekSlot li small {grid-column:1/-1;color:var(--accent-strong);font-size:12px;font-weight:700;padding-top:5px}
+.weekSlot li b {font-weight:550;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}

@@ -109,9 +109,9 @@ export function smartSuggestion(last, range, step, comeback) {
   if (comeback?.kind === 'restart') {
     const days = comeback.gap
     if (comeback.weighted) {
-      return { kind: 'comeback', w: comeback.target, r: range[0], text: `Comeback: ${fmtKg(comeback.target)}`, note: `${days} Tage Pause – sanft mit ${Math.round(comeback.factor * 100)} % einsteigen.` }
+      return { kind: 'comeback', w: comeback.target, r: range[0], text: `Einstieg: ${fmtKg(comeback.target)}`, note: `Diese Übung zuletzt vor ${days} Tagen. Vorschlag: ${Math.round(comeback.factor * 100)} % des letzten Gewichts.` }
     }
-    return { kind: 'comeback', w: 0, r: comeback.target, text: `Comeback: ${comeback.target} Wdh.`, note: `${days} Tage Pause – sanft wieder reinkommen.` }
+    return { kind: 'comeback', w: 0, r: comeback.target, text: `Einstieg: ${comeback.target} Wdh.`, note: `Diese Übung zuletzt vor ${days} Tagen.` }
   }
 
   const allHit = sets.every((s) => s.r >= range[1])
@@ -121,10 +121,10 @@ export function smartSuggestion(last, range, step, comeback) {
     if (comeback.weighted) {
       const jump = Math.max(inc, roundWeight(comeback.before * 0.1))
       const w = Math.min(comeback.before, roundWeight(topW + jump))
-      if (w > topW) return { kind: 'up', w, r: range[0], text: `Zurück zu ${fmtKg(w)}`, note: `Vor der Pause: ${fmtKg(comeback.before)}` }
+      if (w > topW) return { kind: 'up', w, r: range[0], text: `Zurück zu ${fmtKg(w)}`, note: `Bei dieser Übung früher: ${fmtKg(comeback.before)}` }
     } else {
       const r = Math.min(comeback.before, comeback.now + Math.max(1, Math.round(comeback.before * 0.1)))
-      if (r > comeback.now) return { kind: 'up', w: 0, r, text: `Ziel: ${r} Wdh.`, note: `Vor der Pause: ${comeback.before} Wdh.` }
+      if (r > comeback.now) return { kind: 'up', w: 0, r, text: `Ziel: ${r} Wdh.`, note: `Bei dieser Übung früher: ${comeback.before} Wdh.` }
     }
   }
 
