@@ -491,3 +491,96 @@ html[data-theme="dark"] .ffDragGhost{background:#2b382f;color:#f4faf4;border-col
   .ff3App .bottomnav.ff3Nav {right:auto}
   .ff3App .ff3Nutrition>.ff3Panel:not(.ff4WeekChart,.ff4FoodSummary) {grid-column:2}
 }
+
+/* Training volume */
+.ff3App .muscleCard {
+  grid-column:1/-1;min-width:0;--idle:color-mix(in srgb,var(--ink) 14%,var(--surface));
+  --atlas:color-mix(in srgb,var(--surface) 72%,var(--bg))
+}
+.muscleLayout {display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.muscleAtlas {background:var(--atlas);border-radius:16px;padding:12px 8px;min-width:0}
+.muscleAtlas .muscleFigures {margin:0 auto 15px;max-width:390px;gap:0}
+.muscleAtlas .muscleFigures svg {max-height:342px;display:block}
+.muscleAtlas .mmNeutral>* {fill:var(--idle)}
+.muscleAtlas .mmPart>* {stroke:var(--atlas);stroke-width:1;stroke-linejoin:round}
+.muscleAtlas .mmPart:is(.sel,:focus-visible,:hover)>* {stroke:var(--ink);stroke-width:1.55}
+.muscleAtlas .mmPart:focus-visible {outline:1px dashed var(--ink)}
+.muscleCard .hl0 {--tone:var(--idle)}
+.muscleCard .hl1 {--tone:#85cfbf}
+.muscleCard .hl2 {--tone:#1ca996}
+.muscleCard .hl3 {--tone:#efa33e}
+.muscleCard .hl4 {--tone:#e95845}
+.muscleAtlas .mmPart>path {fill:var(--tone)}
+.heatScale {display:flex;gap:3px;max-width:310px;margin:auto}
+.heatScale span {flex:1;text-align:center;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.heatScale i,.muscleCard .muscleBar b {display:block;background:var(--tone);height:6px;border-radius:4px;margin-bottom:5px}
+.muscleReadout {display:grid;text-align:center;gap:5px;font-size:14px;min-height:44px;margin-top:14px}
+.muscleReadout small {font-size:12px;color:var(--muted)}
+.ff3App .muscleList button {padding:8px;min-height:42px;font-size:13px;border-radius:9px}
+.ff3App .muscleList .muscleBar {height:6px;background:var(--idle)}
+.ff3App .muscleList button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent-strong)}
+@media(min-width:760px) {
+  .muscleLayout {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+  .muscleAtlas {position:sticky;top:82px;padding:20px}
+  .muscleCard>.segmented {max-width:360px}
+  .ff3App .topnav {z-index:42}
+}
+@media(max-width:759px) {
+  /* Reserve the dock's own row so controls never scroll behind the buttons. */
+  #root:has(.ff3App) {height:100dvh;background:var(--bg)}
+  .app.ff3App.withTabbar {
+    min-height:0;height:calc(100dvh - 82px - env(safe-area-inset-bottom));
+    overflow-y:auto;scroll-padding-bottom:12px;padding-bottom:18px
+  }
+  .app.ff3App.withTabbar:has(.modalOverlay,.sheetOverlay) {overflow:hidden}
+  .ff3App .bottomnav.ff3Nav {
+    width:min(530px,calc(100% - 16px));bottom:calc(9px + env(safe-area-inset-bottom));
+    border:1px solid var(--line);border-radius:22px;padding:5px;
+    background:color-mix(in srgb,var(--surface) 96%,transparent);
+    box-shadow:0 6px 24px #051b1424,0 1px 3px #051b140c;
+  }
+  .ff3App .ff3Nav button {border-radius:16px;min-height:54px}
+  .ff3App .ff3Nav button svg {width:21px;height:21px}
+  .ff3App .ff3Nav button span {font-weight:600;letter-spacing:-.02em}
+  .ff3App .ff3Nav button.active span {color:inherit}
+  .ff3App .updateBanner {bottom:calc(84px + env(safe-area-inset-bottom))}
+  html {scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .ff3App .ffLiveMediaTabs:has(button:nth-child(4)) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ff3App .ffLiveMediaTabs button {overflow-wrap:anywhere}
+}
+.ff3App:has(.modalOverlay,.sheetOverlay) .ff3Nav {visibility:hidden}
+
+.ffLiveTitle:has(.timerRing) {grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center}
+.ffLiveTitle:has(.timerRing)>:not(.timerRing) {grid-column:1}
+.ffLiveTitle .timerRing {grid-area:1/2/4/3;width:82px;margin:0}
+.ffLiveTitle .timerRing::after {inset:5px}
+.ffLiveTitle .timerRingFace strong {font-size:23px}
+.ffLiveTitle .timerRingFace span {font-size:10px}
+.ffLiveSession .sessionTop {scroll-margin-top:calc(8px + env(safe-area-inset-top))}
+@media(max-width:759px) {
+  .ff3App .bottomnav.ff3Nav button.active {background:var(--ridge)!important;color:var(--ff3-bright)}
+  .ff3App .sessionCard.ffLiveSession {gap:10px}
+  .ffLiveSession .ffLiveTitle {padding:0;gap:4px}
+  .ffLiveTitle .ffLiveEyebrow small {display:none}
+  .ffLiveTitle h2 {font-size:clamp(23px,6vw,29px);letter-spacing:-.03em}
+  .ffLiveSession .ffMotionFull>svg {height:clamp(138px,24svh,240px)}
+  .ff3App .ffLiveSession .sessionBody .controls.mainControls button.big {min-height:50px}
+  .ffLiveSession .ffLiveMedia {gap:5px}
+}
+
+@media(max-width:759px) and (max-height:730px) {
+  .ff3App .sessionCard.ffLiveSession {gap:6px}
+  .ffLiveSession .ffMotionFull .ffMotionHudTop {display:none}
+  .ffLiveSession .ffMotionFull>svg {height:clamp(115px,21svh,150px)}
+  .ffLiveSession .ffMotionBottom {padding-bottom:5px}
+  .ffLiveSession .ffMotionCue {font-size:12px}
+  .ffLiveTitle .timerRing {width:69px}
+  .ffLiveTitle .timerRingFace strong {font-size:20px}
+  .ffLiveSession .ffLiveMediaTabs:has(button:nth-child(4)) {display:flex}
+  .ff3App .ffLiveSession .ffLiveMediaTabs button {font-size:11px;padding:4px 1px}
+  .ff3App .ffLiveSession .ffLiveMediaTabs button:first-child {flex:1.45}
+}
+@media(max-width:759px) and (max-height:600px) {
+  .app.ff3App.ff3Focus.withTabbar {height:100dvh}
+  .ff3App.ff3Focus .bottomnav.ff3Nav {position:relative;inset:auto;transform:none;margin:0 auto 12px}
+}

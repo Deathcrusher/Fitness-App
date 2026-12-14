@@ -34,11 +34,13 @@ export function useExerciseDrag(blocks,enabled,onMove){
    gesture.target=destinationFor(latest.current.blocks,gesture.source,gesture.y,rectangles)
    setDrag({source:gesture.source,target:gesture.target,top:gesture.y-gesture.offset,left:r.left,width:r.width,height:r.height})
   }
+  const app=el.closest('.ff3App')
   function scrollFrame(){
    if(!gesture?.active)return
-   const h=window.innerHeight,y=gesture.y
+   const scroller=app && app.clientHeight<window.innerHeight && app.scrollHeight>app.clientHeight ? app : window
+   const h=scroller===window?window.innerHeight:app.clientHeight,y=gesture.y
    const delta=y<95?-Math.ceil(Math.min(18,(95-y)/5)):y>h-115?Math.ceil(Math.min(18,(y-h+115)/5)):0
-   if(delta){window.scrollBy(0,delta);refresh()}
+   if(delta){scroller.scrollBy(0,delta);refresh()}
    raf=requestAnimationFrame(scrollFrame)
   }
   function begin(target,x,y,kind,id){

@@ -137,3 +137,24 @@
 @media (prefers-reduced-motion: reduce) {
   .ffMotionScene, .ffMotionScene *, .ffMotionPlayer * { animation: none !important; transition: none !important; }
 }
+
+/* Keep cues outside the entire range of the moving figure. */
+.ffMotionPlayer .ffMotionFull {display:grid;aspect-ratio:auto;background:#102625;overflow:visible}
+.ffMotionPlayer .ffMotionFull::after {display:none}
+.ffMotionFull .ffMotionHudTop {position:static;padding:11px 14px 0}
+.ffMotionFull .ffMotionEdition {font-size:12px;letter-spacing:0;font-weight:550}
+.ffMotionFull .ffMotionFocus {color:var(--ff3-bright);font-size:10px;letter-spacing:.045em}
+.ffMotionPlayer .ffMotionScene>svg {position:static;display:block;width:100%;height:clamp(163px,28svh,310px);max-height:310px}
+.ffMotionFull .ffMotionBottom {position:static;gap:4px;padding:0 14px 10px}
+.ffMotionFull .ffMotionCue {justify-self:center;min-height:34px;text-align:center;font-size:13px;font-weight:550;padding:0;border:none;background:none;backdrop-filter:none}
+.ffMotionFull .ffMotionCueDot,.ffMotionFull .ffMotionEdition i {display:none}
+.ffMotionPlayer .ffMotionControls {background:#102625;padding:6px 12px}
+.ffMotionPlayer .ffMotionButtons button {min-width:41px;min-height:41px;font-size:12px}
+.ffMotionPlayer .ffMotionButtons button:first-child {background:var(--ff3-bright);border:0}
+.ffMotionPlayer .ffMotionLegend {font-size:11px}
+.ffMotionScene {--fig-work:var(--ff3-bright,#c6ff83)}
+.ffMotionScene .figWork,.ffMotionScene .figInk,.ffMotionScene .figWorkFill {filter:none}
+.ffMotionScene .ffFigReflect,.ffMotionScene .ffFigHeadShine {display:none}
+.ffMotionScene .ffFigContour,.ffMotionScene .figGap {stroke:#102625}
+.ffMotionScene .ffFigJoints circle {fill:#102625;stroke:#fff9;stroke-width:1}
+.ffMotionPlayer .ffMotionCycle>span,.ffMotionLegend i {background:var(--ff3-bright)}

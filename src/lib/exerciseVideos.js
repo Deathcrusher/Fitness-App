@@ -9,6 +9,37 @@ const bird={id:'QQot16miua8',author:'Physical Therapy & Hand Clinic of Hillsboro
 const twist={id:'mNdJti7ZwKI',author:'Vive Health · David Lee, Physiotherapeut',title:'Supine Spinal Twist',start:15,note:'Knie nur sanft zur angegebenen Seite sinken lassen, Schultern am Boden lassen und nicht nachdrücken.'}
 const videos={catCow:cat,childPose:child,warriorLeft:warrior,warriorRight:warrior,treeLeft:tree,treeRight:tree,butterfly,birdDog:bird,supineTwistLeft:twist,supineTwistRight:twist}
 const strengthVideos = {
+  march: {"id": "_Ox0N-Ab3Sc", "author": "Doctor O’Donovan", "title": "Marschieren am Platz"},
+  armCircles: {"id": "3yug5QWkAuA", "author": "Layman’s Fitness", "title": "Armkreisen in beide Richtungen"},
+  highKneesOne: {"id": "6EZjdNDHd-I", "author": "Keep Fit with Kim", "title": "Knieheben im Stand"},
+  buttKicksOne: {"id": "5KW5g7rggqQ", "author": "Banff Sport Medicine Foundation", "title": "Ferse zum Po im Stand"},
+  lightSquat: {"id": "s0whd2lJuSk", "author": "Physical Therapy First", "title": "Leichte Kniebeugen mit Halt"},
+  lunge: {"id": "MxfTNXSFiYI", "author": "MedStar Health", "title": "Ausfallschritte nach vorn"},
+  bike: {"id": "CbHbAx0DwOA", "author": "Michelle Kenway", "title": "Hometrainer einstellen"},
+  russianTwist: {"id": "wkD8rjkodUI", "author": "Howcast", "title": "Russian Twist"},
+  bicycleCrunch: {"id": "VaL7XWK3MVE", "author": "Medbridge", "title": "Bicycle Crunch"},
+  legRaise: {"id": "HPXqFqBK728", "author": "StrengthLog", "title": "Beinheben in Rückenlage"},
+  reverseFly: {"id": "kFbx_KdzUKY", "author": "OriGym", "title": "Vorgebeugte Reverse Flys"},
+  tricepsOverhead: {"id": "7h3lG2WnLXg", "author": "OPEX", "title": "Überkopfstrecken mit einer Kurzhantel"},
+  declinePushup: {"id": "VCfB2oUZzAA", "author": "Leap Fitness", "title": "Liegestütze mit erhöhten Füßen"},
+  pullover: {"id": "qALakTR1nRI", "author": "Onnit Academy", "title": "Kurzhantel-Pullover am Boden"},
+  closePress: {"id": "Cv9eqXzvRPk", "author": "GIFTED HQ", "title": "Enges Kurzhanteldrücken am Boden"},
+  weightedCrunch: {"id": "_nzyLUvtgvs", "author": "YouTube", "title": "Crunch mit Kurzhantel"},
+  walk: {"id": "4FOkSNhcncg", "author": "Margaret Martin", "title": "Gehen am Laufband"},
+  stretch: {"id": "cSLU3msDWxQ", "author": "Chloe Ting", "title": "Dehnen zum Ausklang"},
+  crunch: {"id": "wrZaAT_IvV4", "author": "Bodybuilding.com", "title": "Crunch"},
+  chairSquat: {"id": "rvpC9QkTc3Y", "author": "Margaret Martin", "title": "Kniebeuge zum Stuhl"},
+  pushup: {"id": "WDIpL0pjun0", "author": "NASM", "title": "Liegestütz"},
+  sidePlank: {"id": "ohaXbjftkYc", "author": "Dr. Chris Pieton", "title": "Seitlicher Unterarmstütz"},
+  jumpingJack: {"id": "ttVmvj88Zwc", "author": "PureGym", "title": "Hampelmann"},
+  mountainClimber: {"id": "hq_0YlyfqGM", "author": "Group HIIT", "title": "Bergsteiger"},
+  jumpRope: {"id": "knhqqXCtoEU", "author": "Lauren Jumps", "title": "Grundsprung mit Seil"},
+  breathe: {"id": "UB3tSaiEbNY", "author": "Michigan Medicine", "title": "Zwerchfellatmung"},
+  wallSit: {"id": "6Li55TURhVg", "author": "PureGym", "title": "Wandsitz"},
+  jumpRopeAir: {"id": "1ZD47Ez-aM0", "author": "AS SEEN BY SB", "title": "Springen ohne Seil"},
+  sideLegRaise: {"id": "6kGfIGy2YGg", "author": "Your House Fitness", "title": "Beinheben in Seitenlage"},
+  highKnees: {"id": "bZUfaLxJ36M", "author": "Howcast", "title": "Knieheben"},
+
   reverseCrunch: {id:'wkP2kvSGIrI',author:'Idris',title:'How to do reverse crunch',note:'Becken langsam einrollen; nicht mit den Beinen schwingen.'},
   plank: {id:'w3MELBkXDpk',author:'Sha Fitness',title:'How to Do a Forearm Plank',note:'Körper in einer Linie halten; die FitFlow-Zeit gilt.'},
   "romanianDeadlift": {
@@ -109,8 +140,9 @@ export function prefersVideo(step) {
 export function exerciseVideoFor(step) {
  if(prefersVideo(step)) return videos[step.move]
  // Close-grip triceps floor press differs from standard floor press.
- if(/trizeps.*brustdrück/i.test(step?.name || '')) return null
+ if(/trizeps.*brustdrück/i.test(step?.name || '')) return strengthVideos.closePress
  const move=moveFor(step)
+ if(move==='armCirclesReverse') return strengthVideos.armCircles
  return Object.hasOwn(strengthVideos,move) ? strengthVideos[move] : null
 }
 export function defaultMediaMode(step) { return prefersVideo(step) ? 'video' : 'anim' }

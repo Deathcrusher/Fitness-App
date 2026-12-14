@@ -69,6 +69,7 @@ import { ensureAudio, tick, signal, vibrate } from './lib/audio'
 import BrandMark from './components/BrandMark'
 import TimerRing from './components/TimerRing'
 import FinishSummary from './components/FinishSummary'
+import { exerciseVideoFor } from './lib/exerciseVideos'
 import SessionMedia from './components/SessionMedia'
 import CloudSyncIndicator from './components/CloudSyncIndicator'
 import ExerciseTechnique from './components/ExerciseTechnique'
@@ -214,6 +215,10 @@ export default function App() {
   const plan = allPlans[person]
   const currentOwner = plan.builtin ? person : (plan.owner || 'connie')
   const activeWorkout = !overview && phase !== 'done'
+  const liveRef = useRef(null)
+  useEffect(() => {
+    if (activeWorkout && tab === 'training') liveRef.current?.scrollIntoView({block:'start'})
+  }, [activeWorkout, tab, stepIndex, phase])
   const day = plan.days[dayIndex] || plan.days[0]
   const baseSteps = day.steps
   const orderKey = person+':'+dayIndex
@@ -232,7 +237,7 @@ export default function App() {
   const hasAnim = Boolean(animationFor(currentStep))
   const programId = person
   const stepVideo = currentStep.video || videos[videoKey(programId, dayIndex, currentStep)] || null
-  const hasVideo = (item) => Boolean(item.video || videos[videoKey(programId, dayIndex, item)])
+  const hasVideo = (item) => Boolean(exerciseVideoFor(item) || item.video || videos[videoKey(programId, dayIndex, item)])
 
   const parsed = parseSets(currentStep.reps)
   const defaultSets = parsed.isSet ? parsed.sets : 1
@@ -878,7 +883,12 @@ export default function App() {
   const builtinEntries = Object.entries(builtinPlans)
   const customEntries = Object.entries({ ...customPlans, [ENERGY_ID]: energyPreset, [CORE_SPECIAL_ID]: coreSpecial }).filter(([, p]) => (p.owner || 'connie') === currentOwner && !p.weeklyFor)
 
-  const openTab = (key) => { setView('train'); setTab(key); window.scrollTo(0,0) }
+  const appRef = useRef(null)
+  const scrollHome = () => {
+    appRef.current?.scrollTo(0,0)
+    window.scrollTo(0,0)
+  }
+  const openTab = (key) => { setView('train'); setTab(key); scrollHome() }
   const sessionRef = useRef(null)
   function showSession() {
     openTab('training')
@@ -887,11 +897,11 @@ export default function App() {
       sessionRef.current?.scrollIntoView({block:'start'})
     })
   }
-  const openPrograms = () => { if(activeWorkout)return;setBuilderOwner(currentOwner);setView('build');window.scrollTo(0,0) }
+  const openPrograms = () => { if(activeWorkout)return;setBuilderOwner(currentOwner);setView('build');scrollHome() }
   const switchProfile = (key) => { if(!activeWorkout && key!==currentOwner)setPerson(key) }
   const activeNav = view==='build' || ['timer','mehr'].includes(tab) ? 'mehr' : tab
   return (
-    <main className={`app ${plan.accent} withTabbar ff3App ${maintenance?'ff3Balance':'ff3Strength'}${activeWorkout && tab==='training' && view==='train'?' ff3Focus':''}`}>
+    <main ref={appRef} className={`app ${plan.accent} withTabbar ff3App ${maintenance?'ff3Balance':'ff3Strength'}${activeWorkout && tab==='training' && view==='train'?' ff3Focus':''}`}>
       <nav className="topnav" aria-label="Hauptnavigation">
         <span className="brand"><BrandMark /> <span>Fit<span className="ffBrandEmphasis">Flow</span></span></span>
         <div className="topActions">
@@ -991,7 +1001,7 @@ export default function App() {
                 />
               ) : (
                 <>
-                  <div className="sessionTop">
+                  <div className="sessionTop" ref={liveRef}>
                     <span className={`sessionClock${session.running && session.key === sessionKey ? ' live' : ''}`}>
                       <Hourglass size={15} /> {elapsedMs > 0 ? formatDuration(elapsedMs) : '00:00'}
                     </span>
@@ -1008,6 +1018,7 @@ export default function App() {
                     <div className="ffLiveEyebrow"><span><TypeIcon size={15}/> {phaseLabel}</span><small>{phase==='rest'?'ERHOLUNG':'ÜBUNG '+String(stepIndex+1).padStart(2,'0')}</small></div>
                     <h2>{phase==='rest'?(isSetRest?'Satzpause':'Pause'):currentStep.name}</h2>
                     <p>{phase==='rest'?currentStep.name:currentStep.reps.replace(/(\d)\s*[x×]\s*(\d)/i,'$1 × $2')}{phase==='work'&&effectiveSets>1?' · Satz '+(setIndex+1)+' von '+effectiveSets:''}</p>
+                    {phase==='work' && showTimer && <TimerRing seconds={seconds} total={workSeconds} label="Restzeit" running={running}/>}
                   </header>
                   {phase==='work' && <SessionMedia
                     phase={phase}
@@ -1059,11 +1070,11 @@ export default function App() {
                     <p className="recordToast"><Medal size={18} /> Neuer Rekord: {prs.find((p) => p.name === currentStep.name).text}</p>
                   )}
 
-                  {showTimer && (
+                  {showTimer && phase === 'rest' && (
                     <TimerRing
                       seconds={seconds}
-                      total={phase === 'rest' ? pauseSeconds : workSeconds}
-                      label={phase === 'rest' ? (isSetRest ? 'Satzpause' : 'Pause') : 'Halten'}
+                      total={pauseSeconds}
+                      label={isSetRest ? 'Satzpause' : 'Pause'}
                       running={running}
                     />
                   )}
@@ -1153,7 +1164,7 @@ export default function App() {
                       )}
                       {plan.builtin && (
                         <button className="ghostBtn subtle" onClick={() => setLinkTarget({ key: videoKey(programId, dayIndex, currentStep), value: videos[videoKey(programId, dayIndex, currentStep)] || '', name: currentStep.name })}>
-                          {stepVideo ? 'Video ändern' : <><Video size={16} /> Video verknüpfen</>}
+                          {stepVideo ? 'Video ändern' : <><Video size={16} /> Eigenes Video verknüpfen</>}
                         </button>
                       )}
                     </div>

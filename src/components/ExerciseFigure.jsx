@@ -8,15 +8,19 @@ export function animationFor(step) {
 }
 
 /* ---------- prozedurale Anteile (Kreise, Pedale, Hula) ---------- */
-function applyDrive(def, pose, t) {
+export function applyDrive(def, pose, t) {
   if (!def.drive) return { pose, extra: {} }
   const p = { ...pose }
   const extra = {}
-  if (def.drive === 'armCircles' || def.drive === 'armCirclesReverse') {
+  if (def.drive === 'curl') {
+    // The upper arm stays by the torso. Trace a forearm-length arc around the elbow.
+    const angle = p.curlAngle * Math.PI / 180
+    p.hN = p.hF = R(LEN.fore * Math.cos(angle), LEN.upper + LEN.fore * Math.sin(angle))
+  } else if (def.drive === 'armCircles' || def.drive === 'armCirclesReverse') {
     const dirSign = def.drive === 'armCircles' ? 1 : -1
     const th = (t / 1.6) * Math.PI * 2 * dirSign
-    const x = 44 + Math.cos(th) * 13
-    const y = Math.sin(th) * 13
+    const x = 52 + Math.cos(th) * 0.6
+    const y = Math.sin(th) * 11
     p.hN = R(x, y)
     p.hF = R(-x, y)
   } else if (def.drive === 'ropeHands') {
@@ -37,6 +41,7 @@ function applyDrive(def, pose, t) {
     p.lean = -Math.sin(th) * 5
     extra.hoop = th
   }
+  if (def.drive === 'wrist') extra.wrist = rotate([9, 0], p.wrist)
   return { pose: p, extra }
 }
 
@@ -203,6 +208,7 @@ function Figure({ def, j, t, extra }) {
       </g>
     )
   }
+  const grip = s => extra.wrist ? j['ha'+s].map((v,i)=>v+extra.wrist[i]) : j['ha'+s]
   const bellKind = def.bell
   const bellAt = (s) => {
     if (!bellKind) return null
@@ -212,7 +218,7 @@ function Figure({ def, j, t, extra }) {
       const mid = [(j.haN[0] + j.haF[0]) / 2, (j.haN[1] + j.haF[1]) / 2]
       return <Dumbbell key="bellS" at={mid} axis={[j.haN[0] - j.elN[0], j.haN[1] - j.elN[1]]} kind={bellKind} />
     }
-    return <Dumbbell key={'bell' + s} at={j['ha' + s]} axis={[j['ha' + s][0] - j['el' + s][0], j['ha' + s][1] - j['el' + s][1]]} kind={bellKind} />
+    return <Dumbbell key={'bell' + s} at={grip(s)} axis={[j['ha' + s][0] - j['el' + s][0], j['ha' + s][1] - j['el' + s][1]]} kind={bellKind} />
   }
   const arm = (s) => {
     const o = front || s === 'N'
@@ -220,6 +226,7 @@ function Figure({ def, j, t, extra }) {
       <g key={'arm' + s}>
         <Seg a={j['sh' + s]} b={j['el' + s]} w={W.upper} cls={cls('upper', s)} outline={o} />
         <Seg a={j['el' + s]} b={j['ha' + s]} w={W.fore} cls={cls('fore', s)} outline={o} />
+        {extra.wrist && <Seg a={j['ha'+s]} b={grip(s)} w={6} cls={cls('fore',s)}/>}
         {bellAt(s)}
       </g>
     )
@@ -278,6 +285,8 @@ function Figure({ def, j, t, extra }) {
 }
 
 const FIGURE_FOCUS = {
+  reverseFly: 'HINTERE SCHULTERN', pullover: 'RÜCKEN', declinePushup: 'BRUST',
+  reverseCrunch: 'BAUCH', weightedCrunch: 'BAUCH', bicycleCrunch: 'BAUCH', russianTwist: 'SEITLICHER BAUCH',
   calfRaise: 'WADEN', romanianDeadlift: 'BEINRÜCKSEITE', wristCurl: 'UNTERARME',
   reverseCurl: 'UNTERARME', squat: 'OBERSCHENKEL', lunge: 'BEINE',
   row: 'RÜCKEN', rowOneArm: 'RÜCKEN', press: 'SCHULTERN',
@@ -303,26 +312,22 @@ export function FigureFrame({ moveKey, time, showCue = true, label }) {
   const j = solve(pose, def, s.lift)
   const duration = cycleLength(def)
   const progress = duration ? (((time % duration) + duration) % duration) / duration * 100 : 0
-  const ghostSample = showCue ? sample(def, time + duration * 0.5) : null
-  const ghost = ghostSample ? applyDrive(def, ghostSample.pose, time + duration * 0.5) : null
-  const ghostJ = ghost ? solve(ghost.pose, def, ghostSample.lift) : null
   const lying = def.props?.mat
+  // Frame horizontal and seated movements closer while leaving room for overhead weights.
+  const frame = ['press','tricepsOverhead','jumpingJack','breathe','stretch'].includes(moveKey)
+    ? '0 -17 300 217' : lying && !['legRaise','sideLegRaise','sidePlank'].includes(moveKey)
+      ? '28 50 244 150' : '0 0 '+VB_W+' '+VB_H
   const shadowRx = (lying ? 70 : 34) * (1 - Math.min(0.5, s.lift / 24))
   return (
     <div className={`exerciseFigure ffMotionScene${showCue ? ' ffMotionFull' : ' ffMotionThumb'}`}>
       {showCue && <div className="ffMotionHudTop">
-        <span className="ffMotionEdition"><i /> MOVEMENT / STUDIO</span>
+        <span className="ffMotionEdition"><i /> {def.view === 'front' ? 'Vorderansicht' : 'Seitenansicht'}</span>
         <span className="ffMotionFocus">{figureFocus(moveKey, def)}</span>
       </div>}
-      <svg viewBox={`0 0 ${VB_W} ${VB_H}`} role="img" aria-label={label || `Bewegungsanimation ${moveKey}`}>
-        <g className="ffMotionBlueprint" aria-hidden="true">
-          <circle cx={151} cy={99} r={83} />
-          <circle cx={151} cy={99} r={64} />
-          <path d="M24 99 H278 M151 17 V183" />
-        </g>
+      <svg viewBox={frame} role="img" aria-label={label || `Bewegungsanimation ${moveKey}`}>
+
         <line x1={14} y1={GROUND + 3} x2={VB_W - 14} y2={GROUND + 3} className="figGround" />
         <ellipse cx={f1(lying ? 150 : j.hip[0])} cy={GROUND + 2} rx={f1(shadowRx)} ry={4} className="figShadow" />
-        {ghostJ && <g className="ffMotionGhost" aria-hidden="true"><Figure def={def} j={ghostJ} t={time + duration * 0.5} extra={ghost.extra} /></g>}
         <Figure def={def} j={j} t={time} extra={extra} />
       </svg>
       {showCue && <div className="ffMotionBottom">
@@ -330,7 +335,6 @@ export function FigureFrame({ moveKey, time, showCue = true, label }) {
         <div className="ffMotionCycle" role="progressbar" aria-label="Fortschritt des Animationszyklus" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
           <span style={{ transform: `scaleX(${progress / 100})` }} />
         </div>
-        <div className="ffMotionCaption"><span>BEWEGUNGSABLAUF</span><span>{def.view === 'front' ? 'FRONTANSICHT' : 'SEITENANSICHT'}</span></div>
       </div>}
     </div>
   )
@@ -343,12 +347,12 @@ export default function ExerciseFigure({ step, label }) {
   const [speed, setSpeed] = useState(1)
   const { time, reset } = useAnimationTime(Boolean(def) && !paused, speed)
   if (!def) return null
-  const changeSpeed = () => setSpeed((value) => value === 1 ? 0.75 : value === 0.75 ? 1.25 : 1)
+  const changeSpeed = () => setSpeed((value) => value === 1 ? 0.75 : value === 0.75 ? 0.5 : 1)
   return (
     <div className="ffMotionPlayer">
       <FigureFrame moveKey={moveKey} time={time} label={label} />
       <div className="ffMotionControls" role="group" aria-label="Bewegungsanimation steuern">
-        <span className="ffMotionLegend"><i /> Farbig markierte Muskeln sind besonders beteiligt</span>
+        <span className="ffMotionLegend"><i /> Aktive Bereiche</span>
         <div className="ffMotionButtons">
           <button type="button" onClick={() => setPaused((value) => !value)} aria-label={paused ? 'Animation abspielen' : 'Animation pausieren'}>
             {paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}
