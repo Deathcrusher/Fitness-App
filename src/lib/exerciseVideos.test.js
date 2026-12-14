@@ -20,7 +20,7 @@ describe('Optional technique videos',()=>{
  const s={name};expect(exerciseVideoFor(s)?.id).toMatch(/^[\w-]{11}$/);expect(defaultMediaMode(s)).toBe('anim');expect(prefersVideo(s)).toBe(false)
  }
  expect(defaultMediaMode({gentle:true,move:'catCow'})).toBe('video')
- expect(exerciseVideoFor({name:'Trizeps-Brustdrücken am Boden (liegend)'})).toBeNull()
+ expect(exerciseVideoFor({name:'Trizeps-Brustdrücken am Boden (liegend)'}).id).not.toBe(exerciseVideoFor({name:'Brustdrücken am Boden'}).id)
  expect(exerciseVideoFor({name:'Unbekannte Übung'})).toBeNull()
  })
 })

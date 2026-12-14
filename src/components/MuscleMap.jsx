@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { Activity } from 'lucide-react'
+import { shiftDate } from '../lib/nutrition'
 import { MUSCLES, heatLevel, muscleSetsFor } from '../lib/muscles'
 import { dateKey } from './ProgressCalendar'
 import { fmtNum } from '../lib/training'
@@ -9,74 +9,43 @@ const RANGES = {
   month: { label: '4 Wochen', days: 28, weeks: 4 },
 }
 
-/* ---------- Silhouette ---------- */
-const mirror = (d) => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (_, x, y) => `${120 - Number(x)} ${y}`)
-const BASE = 'M38 44 Q60 38 82 44 L90 62 L86 120 Q60 134 34 120 L30 62 Z'
-
-function Neutral({ children }) {
-  return <g className="mmNeutral">{children}</g>
-}
-
+// One half of each muscle is drawn in a 120 × 252 coordinate system.
 function Body({ side, levelOf, selected, onSelect }) {
-  const part = (m, children) => (
-    <g
-      className={`mmPart hl${levelOf(m)}${selected === m ? ' sel' : ''}`}
+  const pair = d => <><path d={d}/><path transform="translate(120 0) scale(-1 1)" d={d}/></>
+  function part(m, d) {
+    return <g className={`mmPart hl${levelOf(m)}${selected === m ? ' sel' : ''}`}
+      role="button" tabIndex={0} aria-label={MUSCLES[m]} aria-pressed={selected === m}
       onClick={() => onSelect(m)}
-      role="button"
-      tabIndex={0}
-      aria-label={MUSCLES[m]}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelect(m) }}
-    >
-      {children}
-    </g>
-  )
-  const pair = (d) => <><path d={d} /><path d={mirror(d)} /></>
-  const ell = (cx, cy, rx, ry, rot = 0) => (
-    <>
-      <ellipse cx={cx} cy={cy} rx={rx} ry={ry} transform={rot ? `rotate(${rot} ${cx} ${cy})` : undefined} />
-      <ellipse cx={120 - cx} cy={cy} rx={rx} ry={ry} transform={rot ? `rotate(${-rot} ${120 - cx} ${cy})` : undefined} />
-    </>
-  )
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(m) }
+      }}>{pair(d)}</g>
+  }
 
-  return (
-    <g>
-      <Neutral>
-        <circle cx="60" cy="18" r="12" />
-        <rect x="54" y="28" width="12" height="12" rx="4" />
-        <path d={BASE} />
-        <path d="M36 118 Q60 132 84 118 L84 136 Q60 146 36 136 Z" />
-        {ell(20, 129, 5, 6)}
-        {ell(46, 245, 8, 4)}
-      </Neutral>
-      {part('shoulders', ell(33, 52, 10, 9))}
-      {part('forearms', ell(22, 107, 6, 15, 8))}
-      {side === 'front' ? (
-        <>
-          {part('chest', pair('M43 48 Q52 44 59 47 L59 72 Q50 76 41 70 Q39 58 43 48 Z'))}
-          {part('biceps', ell(27, 78, 7, 14, 10))}
-          {part('abs', <rect x="48" y="76" width="24" height="42" rx="7" />)}
-          <g className="mmLines" aria-hidden="true">
-            <line x1="60" y1="78" x2="60" y2="116" />
-            <line x1="49" y1="90" x2="71" y2="90" />
-            <line x1="49" y1="104" x2="71" y2="104" />
-          </g>
-          {part('obliques', pair('M39 76 L46 78 L46 116 L38 112 Q36 94 39 76 Z'))}
-          {part('quads', ell(49, 165, 11, 30, 4))}
-          {part('calves', ell(48, 218, 7, 24))}
-        </>
-      ) : (
-        <>
-          {part('back', <path d="M42 46 Q60 40 78 46 L85 62 L77 98 Q60 104 43 98 L35 62 Z" />)}
-          <g className="mmLines" aria-hidden="true"><line x1="60" y1="46" x2="60" y2="100" /></g>
-          {part('lowerback', <path d="M45 101 Q60 107 75 101 L75 118 Q60 123 45 118 Z" />)}
-          {part('triceps', ell(27, 78, 7, 14, 10))}
-          {part('glutes', ell(50, 134, 11, 12))}
-          {part('hamstrings', ell(49, 172, 10, 24, 4))}
-          {part('calves', ell(48, 220, 8, 22))}
-        </>
-      )}
+  return <>
+    <g className="mmNeutral">
+      <path d="M60 4 Q46 4 48 20 L50 27 L55 33 Q60 36 65 33 L70 27 L72 20 Q74 4 60 4Z"/>
+      {pair('M53 29 L53 36 L34 44 L37 74 L43 96 L38 120 L41 134 L60 145 L60 31Z')}
+      {pair('M33 46 L22 57 L18 84 L7 119 L3 126 L3 134 L6 130 L7 141 L12 138 L15 121 L28 90 L37 65Z')}
+      {pair('M39 118 Q30 135 40 177 L40 188 Q35 202 43 232 L36 243 Q34 249 49 247 L52 239 L50 231 L55 193 L54 182 L60 139Z')}
     </g>
-  )
+    {part('shoulders','M40 43 Q22 40 21 65 Q31 61 34 56Z')}
+    {part('forearms','M18 86 Q12 90 8 119 L15 121 Q24 103 26 91Z M27 94 L18 114 Q26 106 27 94Z')}
+    {side==='front' ? <>
+      {part('chest','M59 46 Q47 42 40 45 L34 57 Q33 65 43 69 Q53 73 59 66Z')}
+      {part('biceps','M32 59 Q21 63 18 84 L25 89 Q34 79 32 59Z M32 72 L28 88 L34 77Z')}
+      {part('abs','M59 72 L52 73 L51 83 L59 82Z M59 83 L51 84 L51 94 L59 93Z M59 94 L51 95 L51 105 L59 104Z M59 105 L51 106 Q53 119 59 124Z')}
+      {part('obliques','M36 67 L50 73 L49 87 L40 80Z M41 83 L49 89 L50 106 L41 99Z M41 101 L50 108 L54 119 L39 112Z')}
+      {part('quads','M39 116 Q31 132 40 172 L44 164 Q41 144 39 116Z M41 117 Q53 139 48 173 Q43 159 41 117Z M43 119 L58 132 L55 160 L50 172 Q54 141 43 119Z M54 162 Q46 174 51 178 Q56 178 54 162Z')}
+      {part('calves','M40 188 Q36 206 44 229 L46 227 L43 191Z M48 190 L54 186 Q56 201 49 222Z')}
+    </> : <>
+      {part('back','M59 37 L40 44 L59 63Z M59 65 L40 46 L34 59 L40 70 L59 83Z M35 65 Q39 77 44 96 L53 100 L58 85 L40 72Z')}
+      {part('lowerback','M59 89 L54 102 L43 98 L39 114 L53 111 L59 118Z')}
+      {part('triceps','M33 58 Q20 63 18 84 L24 87 L28 69 L27 86 Q35 77 33 58Z')}
+      {part('glutes','M59 120 Q52 108 39 117 L36 134 Q42 144 59 138Z')}
+      {part('hamstrings','M36 137 Q33 154 42 178 L46 144Z M47 143 L44 162 L47 174 L54 143Z M56 141 L49 172 L53 180 Q57 166 59 140Z')}
+      {part('calves','M43 184 Q33 199 44 217 L47 207Z M49 185 Q58 195 52 207 L47 217 L48 199Z')}
+    </>}
+  </>
 }
 
 export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
@@ -96,20 +65,24 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
   const levelOf = (m) => heatLevel(perWeek(m))
   const rows = Object.keys(MUSCLES).map((m) => ({ m, v: perWeek(m) })).sort((a, b) => b.v - a.v)
   const any = rows.some((x) => x.v > 0)
-  const missing = any ? rows.filter((x) => x.v < 3).map((x) => MUSCLES[x.m]) : []
+
   const max = Math.max(10, ...rows.map((x) => x.v))
   const sel = selected && { name: MUSCLES[selected], v: perWeek(selected) }
   const fromDate = new Date()
   fromDate.setDate(fromDate.getDate() - r.days + 1)
   const fromKey = dateKey(fromDate)
-  const currentSessions = history.filter(entry => entry.date >= fromKey && ownerOf(entry) === owner)
+  const currentSessions = history.filter(entry => entry.date >= fromKey && entry.date <= dateKey(new Date()) && ownerOf(entry) === owner)
+  const previous = useMemo(() => muscleSetsFor({
+    history, log, owner, ownerOf, from: shiftDate(fromKey,-r.days), to: fromKey
+  }), [history, log, owner, ownerOf, fromKey, r.days])
+  const change = sel && (sel.v - (previous[selected] || 0) / r.weeks)
   const partialSessions = currentSessions.filter(entry => entry.partial)
 
   return (
     <article className="muscleCard">
       <div className="chartHead">
         <div>
-          <h3><Activity size={17} /> Muskel-Heatmap</h3>
+          <h3>Muskel-Heatmap</h3>
           <p>{ownerName} · {range === 'week' ? 'Sätze der letzten 7 Tage' : 'Ø Sätze pro Woche (4 Wochen)'}</p>
         </div>
       </div>
@@ -123,6 +96,8 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
         <p className="mmPartialNote">Hinweis: {partialSessions.length === 1 ? 'Ein nachgetragenes Training ist' : `${partialSessions.length} nachgetragene Trainings sind`} nur teilweise dokumentiert. Die Heatmap zählt nur eindeutig erfasste Sätze und kann die tatsächliche Belastung deshalb unterschätzen.</p>
       )}
 
+      <div className="muscleLayout">
+      <div className="muscleAtlas">
       <div className="muscleFigures">
         <figure>
           <svg viewBox="0 0 120 252" role="group" aria-label="Vorderseite"><Body side="front" levelOf={levelOf} selected={selected} onSelect={setSelected} /></svg>
@@ -134,37 +109,32 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
         </figure>
       </div>
 
-      <p className="muscleSel" aria-live="polite">
-        {sel ? <><strong>{sel.name}</strong> {fmtNum(sel.v)} {range === 'week' ? 'Sätze' : 'Sätze/Woche'}</> : 'Tippe auf einen Muskel für Details.'}
-      </p>
-
-      <div className="heatLegend" aria-hidden="true">
-        <span>0</span>{[0, 1, 2, 3, 4].map((l) => <i key={l} className={`hl${l}`} />)}<span>10+ Sätze/Woche</span>
+      <div className="heatScale" aria-label="Gewichtete Sätze pro Woche">
+        {['0','< 3','3–<6','6–<10','10+'].map((label,i)=><span key={label}><i className={'hl'+i}/>{label}</span>)}
       </div>
-
-      {currentSessions.some(entry => entry.programId === 'chat-arm-special-20261122') && (
-        <p className="mmWorkoutNote"><strong>22.11. · Arme Spezial:</strong> Nachtrag vorhanden. Unterarme, Trizeps und Brust werden anhand der bestätigten Sätze berücksichtigt.</p>
-      )}
+      <div className="muscleReadout" aria-live="polite">
+        {sel ? <><strong>{sel.name} · {fmtNum(sel.v)} {range === 'week' ? 'Sätze' : 'Sätze/Woche'}</strong>
+          <small>{Object.keys(previous).length ? (change>0?'+':'')+fmtNum(change)+' gegenüber den vorigen '+(range==='week'?'7 Tagen':'4 Wochen') : 'Keine Vergleichsdaten'}</small></>
+          : <><strong>{rows.filter(x=>x.v>0).length} von {rows.length} Muskelgruppen</strong><small>Muskel für Details auswählen</small></>}
+      </div>
+      </div>
       {any ? (
-        <>
+        <div>
           <ul className="muscleList">
             {rows.map(({ m, v }) => (
               <li key={m} className={selected === m ? 'sel' : ''}>
-                <button onClick={() => setSelected(m)}>
+                <button aria-pressed={selected===m} onClick={() => setSelected(m)}>
                   <span>{MUSCLES[m]}</span>
-                  <i className="muscleBar"><b className={`hl${heatLevel(v)}`} style={{ width: `${Math.min(100, (v / max) * 100)}%` }} /></i>
+                  <i className="muscleBar"><b className={`hl${heatLevel(v)}`} style={{ minWidth:0, width: `${Math.min(100, (v / max) * 100)}%` }} /></i>
                   <strong className="num">{fmtNum(v)}</strong>
                 </button>
               </li>
             ))}
           </ul>
-          {missing.length > 0 && (
-            <p className="chartNote">Kommt zu kurz: {missing.join(', ')}. Ziel sind etwa 10 Sätze pro Muskel und Woche.</p>
-          )}
-        </>
-      ) : (
-        <p className="chartNote">Noch keine Trainings im Zeitraum. Nach dem nächsten Training siehst du hier, welche Muskeln du getroffen hast.</p>
-      )}
+          <p className="chartNote">Sätze zählen für Hauptmuskeln voll und für mitarbeitende Muskeln anteilig. Die Farbe zeigt die Sätze pro Woche.</p>
+        </div>
+      ) : <p className="chartNote">Noch keine Muskelsätze erfasst. Nach dem ersten Krafttraining siehst du hier deine Verteilung.</p>}
+      </div>
     </article>
   )
 }

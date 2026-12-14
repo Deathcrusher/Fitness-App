@@ -6,18 +6,18 @@ import ExerciseFigure, { FigureFrame } from './ExerciseFigure'
 describe('Motion Studio', () => {
   it('zeigt in der großen Übungsanimation Bewegungsphase, Fokus und Zyklus-Fortschritt', () => {
     const html = renderToStaticMarkup(<FigureFrame moveKey="calfRaise" time={0.5} label="Wadenheben" />)
-    expect(html).toContain('MOVEMENT / STUDIO')
+    expect(html).toContain('Seitenansicht')
     expect(html).toContain('WADEN')
-    expect(html).toContain('BEWEGUNGSABLAUF')
+    expect(html).toContain('ffMotionCue')
     expect(html).toContain('Fortschritt des Animationszyklus')
-    expect(html).toContain('ffMotionGhost')
+    expect(html).not.toContain('ffMotionGhost')
     expect(html).toContain('ffFigJoints')
   })
 
   it('hat bei Miniaturen kein überladendes Display', () => {
     const html = renderToStaticMarkup(<FigureFrame moveKey="squat" time={0} showCue={false} />)
     expect(html).toContain('ffMotionThumb')
-    expect(html).not.toContain('MOVEMENT / STUDIO')
+    expect(html).not.toContain('ffMotionHudTop')
     expect(html).not.toContain('ffMotionBottom')
     expect(html).not.toContain('ffMotionGhost')
   })

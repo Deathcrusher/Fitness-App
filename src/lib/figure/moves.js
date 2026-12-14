@@ -9,7 +9,7 @@ import { A, ANKLE_Y as Y, GROUND, P, R, T, bodyLine } from './rig'
 /* ---------- Grundposen ---------- */
 const STAND = { hip: [150, 105], lean: 0, head: 0, hN: R(4, 51), hF: R(-2, 51), fN: A(154, Y), fF: A(147, Y), faN: 0, faF: 0 }
 const S = (o) => ({ ...STAND, ...o })
-const FSTAND = { hip: [150, 106], lean: 0, head: 0, hN: R(6, 51), fN: A(159, Y) }
+const FSTAND = { hip: [150, 104.2], lean: 0, head: 0, hN: R(6, 51), fN: A(159, Y) }
 const F = (o) => ({ ...FSTAND, ...o })
 
 const k = (pose, dur, hold = 0, cue, arc) => ({ pose, dur, hold, cue, arc })
@@ -160,31 +160,31 @@ export const MOVES = {
     ],
   },
   curl: {
-    view: 'side', work: ['upper'], bell: 'end', poles: { elbow: [-1, 0.35] },
+    view: 'side', drive: 'curl', work: ['upper'], bell: 'end', poles: { elbow: [-1, 0.35] },
     keys: [
-      k(S({ hN: R(4, 51), hF: R(0, 51) }), 1.1, 0.35, 'Hoch · ausatmen'),
-      k(S({ hN: R(15, 4), hF: R(12, 6) }), 1.8, 0.3, 'Runter · einatmen'),
+      k(S({ curlAngle: 76 }), 1.1, 0.35, 'Hoch · ausatmen'),
+      k(S({ curlAngle: -55 }), 1.8, 0.3, 'Runter · einatmen'),
     ],
   },
   hammer: {
-    view: 'side', work: ['upper', 'fore'], bell: 'perp', poles: { elbow: [-1, 0.35] },
+    view: 'side', drive: 'curl', work: ['upper', 'fore'], bell: 'perp', poles: { elbow: [-1, 0.35] },
     keys: [
-      k(S({ hN: R(4, 51), hF: R(0, 51) }), 1.1, 0.35, 'Hoch · ausatmen'),
-      k(S({ hN: R(16, 5), hF: R(13, 7) }), 1.8, 0.3, 'Runter · einatmen'),
+      k(S({ curlAngle: 76 }), 1.1, 0.35, 'Hoch · ausatmen'),
+      k(S({ curlAngle: -55 }), 1.8, 0.3, 'Runter · einatmen'),
     ],
   },
   reverseCurl: {
-    view: 'side', work: ['fore', 'upper'], bell: 'end', poles: { elbow: [-1, 0.35] },
+    view: 'side', drive: 'curl', work: ['fore', 'upper'], bell: 'end', poles: { elbow: [-1, 0.35] },
     keys: [
-      k(S({ hN: R(4, 51), hF: R(0, 51) }), 1.2, 0.3, 'Obergriff · kontrolliert anheben'),
-      k(S({ hN: R(15, 6), hF: R(12, 7) }), 1.7, 0.3, 'Langsam senken'),
+      k(S({ curlAngle: 76 }), 1.2, 0.3, 'Obergriff · kontrolliert anheben'),
+      k(S({ curlAngle: -55 }), 1.7, 0.3, 'Langsam senken'),
     ],
   },
   wristCurl: {
-    view: 'side', work: ['fore'], bell: 'end',
+    view: 'side', drive: 'wrist', props: {chair:true}, work: ['fore'], bell: 'end',
     keys: [
-      k(S({ hN: R(18, 28), hF: R(15, 30) }), 1.1, 0.35, 'Unterarme abstützen · Handgelenke beugen'),
-      k(S({ hN: R(18, 33), hF: R(15, 35) }), 1.7, 0.4, 'Langsam zurück'),
+      k(S({hip:[117,138],lean:29,fN:A(155,Y),fF:A(151,Y),hN:R(27,28),hF:R(27,28),wrist:45}), 1.1, 0.35, 'Unterarme abstützen · Handgelenke beugen'),
+      k(S({hip:[117,138],lean:29,fN:A(155,Y),fF:A(151,Y),hN:R(27,28),hF:R(27,28),wrist:-40}), 1.7, 0.4, 'Langsam zurück'),
     ],
   },
   tricepsOverhead: {
@@ -202,10 +202,10 @@ export const MOVES = {
     ],
   },
   lateral: {
-    view: 'front', work: ['upper'], bell: 'end', poles: { elbow: [1, -0.3] },
+    view: 'front', work: ['upper'], bell: 'end', poles: { elbow: [0, 1] },
     keys: [
-      k(F({ hN: R(9, 51) }), 1.2, 0.3, 'Heben · ausatmen'),
-      k(F({ hN: R(51, 5) }), 1.7, 0.4, 'Senken · einatmen'),
+      k(F({ hN: P(80, 53.6) }), 1.2, 0.3, 'Heben · ausatmen'),
+      k(F({ hN: P(4, 53.6) }), 1.7, 0.4, 'Senken · einatmen'),
     ],
   },
   pushup: {
@@ -225,24 +225,24 @@ export const MOVES = {
   },
 
   reverseFly: {
-    view:'front', work:['upper','torso'], bell:'end', poles:{elbow:[1,.3]},
+    view:'front', work:['upper','torso'], bell:'end', poles:{elbow:[0,1]},
     keys:[
-      k(F({hip:[150,112],torsoScale:.65,head:0,hN:R(12,48)}),1.6,.3,'Hüfte beugen · Arme locker hängen lassen'),
-      k(F({hip:[150,112],torsoScale:.65,head:0,hN:R(51,5)}),1.6,.4,'Arme seitlich öffnen · langsam absenken')
+      k(F({hip:[150,106],torsoScale:.76,head:0,hN:P(83,53)}),1.6,.3,'Hüfte beugen · Arme locker hängen lassen'),
+      k(F({hip:[150,106],torsoScale:.76,head:0,hN:P(5,53)}),1.6,.4,'Arme seitlich öffnen · langsam absenken')
     ],
   },
   pullover: {
-    view:'side', work:['upper','torso'], bell:'para', bellHands:'shared', props:{mat:true}, poles:{elbow:[0,1],knee:[.2,-1]},
+    view:'side', work:['upper','torso'], bell:'para', bellHands:'shared', props:{mat:true}, poles:{elbow:[1,-1],knee:[.2,-1]},
     keys:[
-      k(lying({hN:A(91,119),hF:A(93,120)}),1.8,.3,'Hantel über der Brust · Ellbogen leicht gebeugt'),
-      k(lying({hN:A(43,158),hF:A(45,159)}),1.8,.3,'Richtung Kopf senken · nur schmerzfrei')
+      k(lying({hN:P(-90,52),hF:P(-90,52)}),1.8,.3,'Hantel über der Brust · Ellbogen leicht gebeugt'),
+      k(lying({hN:P(-164,52),hF:P(-164,52)}),1.8,.3,'Richtung Kopf senken · nur schmerzfrei')
     ],
   },
   declinePushup: {
-    view:'side', work:['upper','torso'], props:{mat:true,feetSupport:true}, poles:{elbow:[-1,-.4]},
+    view:'side', work:['upper','torso'], props:{mat:true,feetSupport:true}, poles:{elbow:[-1,-.4],knee:[0,1]},
     keys:[
-      k(plankBase(bodyLine([212,127],[100,143]),{fN:A(100,143),fF:A(97,143),faN:68,faF:68}),1.7,.3,'Füße erhöht · Körper gerade'),
-      k(plankBase(bodyLine([220,158],[100,143]),{fN:A(100,143),fF:A(97,143),faN:68,faF:68}),1.1,.2,'Kontrolliert senken und hochdrücken')
+      k(plankBase(bodyLine([219,128],[100,143]),{fN:A(100,143),fF:A(100,143),faN:30,faF:30}),1.7,.3,'Füße erhöht · Körper gerade'),
+      k(plankBase(bodyLine([219,158],[100,143]),{fN:A(100,143),fF:A(100,143),faN:30,faF:30}),1.1,.2,'Kontrolliert senken und hochdrücken')
     ],
   },
   weightedCrunch: {
@@ -291,25 +291,25 @@ export const MOVES = {
     ],
   },
   reverseCrunch: {
-    view:'side',work:['torso'],props:{mat:true},poles:{knee:[.6,-1]},
+    view:'side',work:['torso'],props:{mat:true},poles:{knee:[-1,-1]},
     keys:[
       k(lying({fN:A(176,139),fF:A(173,139),faN:-15,faF:-15}),1.5,.3,'Knie gebeugt · Bauch anspannen'),
       k(lying({hip:[132,163],aim:[90,172],fN:A(149,120),fF:A(146,120),faN:-30,faF:-30}),1.8,.4,'Becken einrollen · langsam absenken')
     ],
   },
   bicycleCrunch: {
-    view: 'side', work: ['torso'], props: { mat: true }, poles: { knee: [0.6, -1], elbow: [1, -0.6] },
+    view: 'side', work: ['torso'], props: { mat: true }, poles: { knee: [-1, -1], elbow: [1, -0.6] },
     keys: [
-      k(lying({ hip: [140, LIE_Y], aim: [98, 150], headAbs: -66, hN: T(10, -12), hF: T(7, -12), fN: A(160, 132), fF: P(-20, 74), faN: -10, faF: -20 }), 0.65, 0.15, 'Ellbogen zum Knie'),
-      k(lying({ hip: [140, LIE_Y], aim: [98, 150], headAbs: -66, hN: T(10, -12), hF: T(7, -12), fF: A(157, 132), fN: P(-20, 74), faF: -10, faN: -20 }), 0.65, 0.15, 'Seite wechseln'),
+      k(lying({ hip: [140, LIE_Y], aim: [98, 150], headAbs: -66, hN: T(10, -12), hF: T(7, -12), fN: A(160, 132), fF: A(210, 147), faN: -10, faF: -20 }), 0.65, 0.15, 'Ellbogen zum Knie'),
+      k(lying({ hip: [140, LIE_Y], aim: [98, 150], headAbs: -66, hN: T(10, -12), hF: T(7, -12), fF: A(157, 132), fN: A(210, 147), faF: -10, faN: -20 }), 0.65, 0.15, 'Seite wechseln'),
     ],
   },
   russianTwist: {
     view: 'front', work: ['torso'], props: { mat: true }, twist: true,
-    poles: { knee: [1, -1], elbow: [0, -1] },
+    poles: { knee: [1, -1], elbow: [1, 0] },
     keys: [
-      k({ hip: [150, 168], lean: -20, torsoScale: 0.82, legScale: 0.62, head: 8, hN: A(108, 165), hF: A(110, 167), fN: A(164, 160), fF: A(136, 160) }, 0.75, 0.15, 'Drehen · ausatmen'),
-      k({ hip: [150, 168], lean: 20, torsoScale: 0.82, legScale: 0.62, head: -8, hN: A(190, 167), hF: A(192, 165), fN: A(164, 160), fF: A(136, 160) }, 0.75, 0.15, 'Drehen · ausatmen'),
+      k({ hip: [150, 168], lean: -20, torsoScale: 0.82, legScale: 0.76, head: 8, hN: A(108, 165), hF: A(110, 167), fN: A(179, 176), fF: A(121, 176) }, 0.75, 0.15, 'Drehen · ausatmen'),
+      k({ hip: [150, 168], lean: 20, torsoScale: 0.82, legScale: 0.76, head: -8, hN: A(190, 167), hF: A(192, 165), fN: A(179, 176), fF: A(121, 176) }, 0.75, 0.15, 'Drehen · ausatmen'),
     ],
   },
 
@@ -342,24 +342,24 @@ export const MOVES = {
   buttKicks: {
     view: 'side', cue: 'Ferse zum Po', work: ['shin'], poles: { knee: [0.3, 1] },
     keys: [
-      k(S({ fN: A(124, 122), faN: 200, hN: R(16, 44), hF: R(-14, 46) }), 0.34),
+      k(S({ fN: A(124, 122), faN: 82, hN: R(16, 44), hF: R(-14, 46) }), 0.34),
       k(S({}), 0.34),
-      k(S({ fF: A(121, 122), faF: 200, hN: R(-14, 46), hF: R(16, 44) }), 0.34),
+      k(S({ fF: A(121, 122), faF: 82, hN: R(-14, 46), hF: R(16, 44) }), 0.34),
       k(S({}), 0.34),
     ],
   },
   buttKicksOne: {
     view: 'side', cue: 'Ferse zum Po', work: ['shin'], poles: { knee: [0.3, 1] },
     keys: [
-      k(S({ fN: A(124, 122), faN: 200, hN: R(16, 44), hF: R(-14, 46) }), 0.45, 0.1),
+      k(S({ fN: A(124, 122), faN: 82, hN: R(16, 44), hF: R(-14, 46) }), 0.45, 0.1),
       k(S({}), 0.45, 0.1),
     ],
   },
   jumpingJack: {
-    view: 'front', cue: 'Locker im Rhythmus',
+    view: 'front', poles: { elbow: [0, 1] }, cue: 'Locker im Rhythmus',
     keys: [
-      k(F({ hN: R(6, 51), fN: A(157, Y) }), 0.34, 0.04, undefined, 9),
-      k(F({ hip: [150, 109], hN: R(30, -44), fN: A(181, Y) }), 0.34, 0.04, undefined, 9),
+      k(F({ hN: P(82, 53.8), fN: A(157, Y) }), 0.34, 0.04, undefined, 9),
+      k(F({ hip: [150, 109], hN: P(-62, 53.8), fN: A(181, Y) }), 0.34, 0.04, undefined, 9),
     ],
   },
   armCircles: {
@@ -404,10 +404,10 @@ export const MOVES = {
     keys: [k(F({ hN: R(20, -32), fN: A(166, Y) }), 0.9)],
   },
   breathe: {
-    view: 'front', work: [],
+    view: 'front', poles: { elbow: [0, 1] }, work: [],
     keys: [
-      k(F({ hN: R(8, 51) }), 4.0, 1.0, 'Einatmen'),
-      k(F({ hip: [150, 104.5], hN: R(30, -44) }), 4.0, 1.0, 'Ausatmen'),
+      k(F({ hN: P(82, 53.8) }), 4.0, 1.0, 'Einatmen'),
+      k(F({ hip: [150, 104.5], hN: P(-62, 53.8) }), 4.0, 1.0, 'Ausatmen'),
     ],
   },
   stretch: {
@@ -455,7 +455,7 @@ const RULES = [
   [/unterarmstütz seitlich|side plank|seitstütz/i, 'sidePlank'],
   [/plank|unterarmstütz/i, 'plank'],
   [/russian|twist/i, 'russianTwist'],
-  [/bicycle|fahrrad/i, 'bicycleCrunch'],
+  [/bicycle crunch|fahrradcrunch/i, 'bicycleCrunch'],
   [/reverse[ -]?crunch/i, 'reverseCrunch'],
   [/crunch/i, 'crunch'],
   [/beinheben liegend|seitlich.*bein/i, 'sideLegRaise'],
