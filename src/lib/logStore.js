@@ -33,6 +33,14 @@ export const baseName = (name) => String(name || '').replace(/\s*[–-]\s*(links
 export const exKey = (owner, name) => `${owner}::${baseName(name)}`
 
 export function entriesFor(log, owner, name) {
+  // The compact plan uses an older name for René's overhead dumbbell extension.
+  // Read both histories without rewriting stored logs or conflating other variants.
+  const key = baseName(name)
+  const aliases = ['Trizepsstrecken', 'Überkopf-Trizepsstrecken']
+  if (owner === 'rene' && aliases.includes(key)) {
+    return aliases.flatMap(alias => log[exKey(owner, alias)] || [])
+      .sort((a,b) => a.date.localeCompare(b.date) || (a.at || '').localeCompare(b.at || ''))
+  }
   return log[exKey(owner, name)] || []
 }
 

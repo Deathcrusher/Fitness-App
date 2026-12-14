@@ -86,7 +86,7 @@ import { CORE_SPECIAL_ID, coreSpecial } from './lib/coreSpecial'
 import { nextDueDay } from './lib/schedule'
 import { smartContext, buildSmartPlan } from './lib/smartTraining'
 import { WEEK_PLAN_KEY, loadWeekPlans, weeklyContext, buildWeeklyPlan } from './lib/weeklyTraining'
-import WeeklyPlanner from './components/WeeklyPlanner'
+import WeeklyPlanner, { NextSessions } from './components/WeeklyPlanner'
 import { COUNTDOWN_FROM, coachEnabled, countWord, say, setCoachEnabled, unlockCoach } from './lib/coach'
 import { newlyUnlocked } from './lib/achievements'
 import { workoutMuscles } from './lib/muscles'
@@ -899,6 +899,9 @@ export default function App() {
   }
   const openPrograms = () => { if(activeWorkout)return;setBuilderOwner(currentOwner);setView('build');scrollHome() }
   const switchProfile = (key) => { if(!activeWorkout && key!==currentOwner)setPerson(key) }
+  const nextSessions = weekly?.enabled && plan.weeklyFor && phase !== 'done'
+    ? <NextSessions context={weekly} plan={plan} history={personalHistory} pauseSeconds={pauseSeconds}/>
+    : null
   const activeNav = view==='build' || ['timer','mehr'].includes(tab) ? 'mehr' : tab
   return (
     <main ref={appRef} className={`app ${plan.accent} withTabbar ff3App ${maintenance?'ff3Balance':'ff3Strength'}${activeWorkout && tab==='training' && view==='train'?' ff3Focus':''}`}>
@@ -930,7 +933,7 @@ export default function App() {
 
       {view === 'train' ? (
         <>
-          {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);showSession()}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} weekly={weekly} weeklyPanel={weekly && !activeWorkout ? <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/> : null} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
+          {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);showSession()}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} weekly={weekly} weeklyPanel={activeWorkout ? nextSessions : weekly ? <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/> : null} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
           {tab === 'ernaehrung' && <Nutrition key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>setNutrition(old=>removeMeal(old,currentOwner,id))} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
 
@@ -956,6 +959,7 @@ export default function App() {
             <p>{tab === 'fortschritt' ? 'Jede Wiederholung zählt. Hier siehst du deine Entwicklung.' : tab === 'uebungen' ? 'Wähle eine Übung für die Anleitung.' : 'Konzentrier dich auf deinen Rhythmus.'}</p>
           </header>}
 
+          {tab === 'uebungen' && activeWorkout && nextSessions}
           {tab === 'training' && activeWorkout && <div className="ff3ActiveHeader"><span>{plan.builtin?'Grundtraining':plan.name} · {day.title}</span><button onClick={()=>openTab('uebungen')}><ListChecks size={17}/> Übungen</button></div>}
           {tab === 'training' && (
           <section className="dashboard singleCol">
@@ -977,7 +981,7 @@ export default function App() {
                   startBlocked={weeklyStartBlocked ? (plan.weeklyFor.date>today ? 'Geplant für '+plan.weeklyFor.date.split('-').reverse().join('.')+'. Du kannst die Einheit an diesem Tag starten.' : 'Bitte erstelle über die Wochenplanung eine aktuelle Einheit.') : ''}
                   onStart={startWorkout}
                   onOpenExercise={(i) => setSheetStep(i)}
-                />
+                >{nextSessions}</WorkoutOverview>
               </article>
             ) : (
             <article className={`sessionCard${phase!=='done'?' ffLiveSession':''}${phase==='rest'?' ffLiveRest':''}`}>

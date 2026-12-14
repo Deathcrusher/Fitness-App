@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { builtinPlans, warmupSteps } from './plans'
-import { weeklyContext, buildWeeklyPlan, mondayOf } from './weeklyTraining'
+import { weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
 import { musclesOf, addMuscles, plannedSets } from './muscles'
 const basePlan=builtinPlans.rene
 const monday='2026-12-07'
@@ -44,4 +44,25 @@ describe('adaptive weekly training',()=>{
  it('can raise the target again without losing history',()=>{
   expect(ctx([entry(0,monday)],'2026-12-09',3).remaining).toBe(2)
  })
+})
+
+describe('Wochenvorschau', () => {
+  it('projects the same second session as a full first workout without writing history', () => {
+    const c=ctx([],monday)
+    const before=JSON.stringify(c)
+    const plans=previewWeek(c,basePlan)
+    expect(plans.map(p=>p.weeklyFor.slot)).toEqual([1,2])
+    expect(plans[1].weeklyFor.date).toBe('2026-12-09')
+    const muscles=plans[0].days[0].steps.reduce((a,s)=>addMuscles(a,musclesOf(s),plannedSets(s)),{})
+    const actual=ctx([{owner:'rene',date:monday,weeklyFor:plans[0].weeklyFor,muscles}])
+    expect(plans[1]).toEqual(buildWeeklyPlan({context:actual,basePlan}))
+    expect(JSON.stringify(c)).toBe(before)
+    expect(previewWeek(actual,basePlan)).toEqual([plans[1]])
+  })
+  it('respects Sunday, recovery time and week boundaries',()=>{
+    expect(previewWeek(ctx([],monday,3),basePlan).map(p=>p.weeklyFor.slot)).toEqual([1,2,3])
+    expect(previewWeek(ctx([],monday),basePlan,'2026-12-12')).toHaveLength(1)
+    expect(previewWeek(ctx([entry(0,'2026-12-12')],'2026-12-13'),basePlan)).toHaveLength(0)
+    expect(previewWeek(ctx([],'2026-12-14'),basePlan)).toEqual([])
+  })
 })

@@ -60,3 +60,10 @@ describe('Smart Training',()=>{
     expect(smartContext({...input,history:[]})).toBeNull()
   })
 })
+
+it('credits a completed adaptive Saturday when the new week starts on Monday',()=>{
+  expect(smartContext({...input,today:'2026-12-14',history:[
+    {date:'2026-12-07',programId:'rene'},
+    {date:'2026-12-12',weeklyFor:{owner:'rene',slot:2},strengthExercises:11},
+  ]})).toBeNull()
+})

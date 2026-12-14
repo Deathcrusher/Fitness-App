@@ -23,7 +23,8 @@ export function smartContext({ owner, basePlan, history, today }) {
   const dates = history.filter(e=>validDate(e.date) && e.date <= today)
   const last = dates.map(e=>e.date).sort().at(-1)
   if (last && last >= shiftDate(today,-1)) return null
-  const regular = dates.filter(e=>e.programId === owner || e.smartFor?.owner === owner)
+  const regular = dates.filter(e => e.programId === owner || e.smartFor?.owner === owner ||
+    (e.weeklyFor?.owner === owner && (e.strengthExercises ?? 3) >= 3))
   const lastRegular = regular.map(e=>e.date).sort().at(-1)
   if (!lastRegular) return null // no reliable baseline
   const missed = []

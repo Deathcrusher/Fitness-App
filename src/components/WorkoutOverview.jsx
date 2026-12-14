@@ -3,10 +3,11 @@ import { ArrowUpRight, CalendarCheck2, ChevronRight, Clock3, HeartHandshake, Lis
 import { FigureFrame, MOVES, animationFor } from './ExerciseFigure'
 import { imageFor } from '../lib/plans'
 import { prefersVideo } from '../lib/exerciseVideos'
-import { comebackOf, estimateMinutes, isLoggable, lastEntry } from '../lib/logStore'
+import { estimateMinutes, isLoggable, lastEntry } from '../lib/logStore'
 import { dateKey } from './ProgressCalendar'
 import { supersetLabel } from '../lib/superset'
-import { goalFor, isMaintenance } from '../lib/fitnessGoals'
+import { goalFor } from '../lib/fitnessGoals'
+import { daysBetween, PAUSE_DAYS } from '../lib/training'
 
 function Thumb({ step, imagePerson }) {
   if (prefersVideo(step)) return <span className="ovThumb"><span className="ffDemoThumb"><Play size={22}/></span></span>
@@ -34,14 +35,14 @@ const categoryOf = (type) => ({
   cardio: 'Cardio', recovery: 'Erholung',
 }[type] || 'Training')
 
-export default function WorkoutOverview({ programKey, plan, day, dayIndex, steps, imagePerson, owner, log, history, pauseSeconds, goal, weekCount, onStart, onOpenExercise, startBlocked }) {
+export default function WorkoutOverview({ programKey, plan, day, dayIndex, steps, imagePerson, owner, log, history, pauseSeconds, goal, weekCount, onStart, onOpenExercise, startBlocked, children }) {
   const minutes = estimateMinutes(steps, pauseSeconds, history, owner)
   const lastSameDay = [...history].reverse().find((e) => e.programId === programKey && e.dayIndex === dayIndex)
   const strength = steps.filter(isLoggable).length
   const today = dateKey()
-  const comebacks = steps.filter(isLoggable).map((s) => comebackOf(log, owner, s.name, today)).filter(Boolean)
-  const restart = comebacks.filter((c) => c.kind === 'restart').sort((a, b) => b.gap - a.gap)[0]
-  const ramping = !isMaintenance(owner) && !restart && comebacks.some((c) => c.kind === 'ramp')
+  // App supplies personalHistory, including adaptive sessions and other programs.
+  const latest = history.filter(e => e.date <= today).map(e => e.date).sort().at(-1)
+  const gap = latest ? daysBetween(latest, today) : null
 
   return (
     <div className="overview">
@@ -73,24 +74,15 @@ export default function WorkoutOverview({ programKey, plan, day, dayIndex, steps
       {lastSameDay && (
         <p className="ovLast"><CalendarCheck2 size={15} /> Diese Einheit zuletzt {daysAgo(lastSameDay.date)}</p>
       )}
-      {restart && (
+      {gap >= PAUSE_DAYS ? (
         <div className="comebackBanner" role="status">
           <HeartHandshake size={20} />
-          <p>
-            <strong>Willkommen zurück!</strong>
-            <span>{restart.gap} Tage Pause erkannt – die Vorschläge starten heute bei ca. {Math.round(restart.factor * 100)} %. {isMaintenance(owner) ? 'Trainiere ohne Steigerungsdruck.' : 'Sie steigen in den nächsten Einheiten wieder zu deinem alten Niveau.'}</span>
-          </p>
+          <p><strong>Willkommen zurück!</strong><span>Dein letztes Training war vor {gap} Tagen. FitFlow berechnet den Einstieg für jede Übung einzeln.</span></p>
         </div>
+      ) : latest && latest !== lastSameDay?.date && (
+        <p className="ovLast"><CalendarCheck2 size={15}/> Letztes Training · {new Date(latest+'T12:00:00').toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'long'})}</p>
       )}
-      {ramping && (
-        <div className="comebackBanner ramp" role="status">
-          <HeartHandshake size={20} />
-          <p>
-            <strong>Comeback läuft</strong>
-            <span>Die Vorschläge führen dich in größeren Schritten zurück zu deinen Werten vor der Pause.</span>
-          </p>
-        </div>
-      )}
+      {children}
 
       <div className="ovSectionHead">
         <div>
