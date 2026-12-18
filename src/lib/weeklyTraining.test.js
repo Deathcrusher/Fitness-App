@@ -66,3 +66,32 @@ describe('Wochenvorschau', () => {
     expect(previewWeek(ctx([],'2026-12-14'),basePlan)).toEqual([])
   })
 })
+
+describe('flexible week',()=>{
+  const flex=(history=[],today='2026-12-11',log={})=>weeklyContext({owner:'rene',today,history,log,basePlan,ownerOf:e=>e.owner,preference:{week:monday,target:2,flex:true}})
+  const work=p=>p.days[0].steps.filter(s=>s.type!=='warmup')
+  it('secures a full Friday and offers Sunday only when possible',()=>{
+    const c=flex()
+    expect(c.goal).toBe(1)
+    const plans=previewWeek(c,basePlan)
+    expect(plans.map(p=>p.weeklyFor.date)).toEqual(['2026-12-11','2026-12-13'])
+    expect(work(plans[0])).toHaveLength(11)
+    expect(work(plans[0]).every(s=>plannedSets(s)===3)).toBe(true)
+    const extras=['Reverse Flys','Reverse Crunches']
+    expect(work(previewWeek({...c,extras},basePlan)[0]).slice(11).map(s=>s.name)).toEqual(extras)
+    expect(previewWeek(flex([],'2026-12-12'),basePlan)).toHaveLength(1)
+    expect(flex([],'2026-12-14').flex).toBe(false)
+  })
+  it('uses recent work, ignores foreign and stale entries and recalculates the bonus',()=>{
+    const recent={owner:'rene',date:'2026-12-05',muscles:{quads:6}}
+    const c=flex([recent,{...recent,date:'2026-11-20'},{...recent,owner:'connie'}],undefined,{'rene::Kniebeugen':[{date:recent.date,sets:[{w:12,r:10}]}]})
+    expect(c.prior.quads).toBe(6)
+    expect(work(previewWeek(c,basePlan)[0]).find(s=>s.name==='Kniebeugen').lastPerformance).toBe('12 kg × 10')
+    const done={owner:'rene',date:'2026-12-11',weeklyFor:{owner:'rene'},strengthExercises:3,muscles:{chest:6,back:3,biceps:3}}
+    const next=flex([done],'2026-12-13')
+    expect(next.remaining).toBe(1)
+    expect(next.actual.chest).toBe(6)
+    expect(previewWeek(next,basePlan)[0].weeklyFor.slot).toBe(2)
+    expect(previewWeek(flex([done],'2026-12-12'),basePlan)[0].weeklyFor.date).toBe('2026-12-13')
+  })
+})

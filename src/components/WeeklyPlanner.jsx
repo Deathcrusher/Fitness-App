@@ -14,7 +14,7 @@ function Slot({plan, projected, history, pauseSeconds}) {
   const count = work.reduce((sum,s) => sum + plannedSets(s),0)
   return <details className="weekSlot">
     <summary>
-      <span><strong>Einheit {slot}</strong> · {projected ? 'frühestens ' : ''}{shortDate(date)}
+      <span><strong>{plan.weeklyFor.flex && slot===2?'Optional · ':''}Einheit {slot}</strong> · {projected ? 'frühestens ' : ''}{shortDate(date)}
         <small>{work.length} Übungen · {count} Sätze · ca. {estimateMinutes(steps,pauseSeconds,history,owner)} Min.</small>
       </span>
       <ChevronDown size={18}/>
@@ -23,7 +23,7 @@ function Slot({plan, projected, history, pauseSeconds}) {
     <ol>{steps.map((s,i) => <li key={i}>
       {(i===0 || steps[i-1].type==='warmup' && s.type!=='warmup') &&
         <small>{s.type==='warmup'?'Aufwärmen':'Kraft & Core'}</small>}
-      <span>{s.name}</span><b>{s.reps}</b>
+      <span>{s.name}{s.optional?' · optional':''}{s.lastPerformance && <small>Zuletzt {s.lastPerformance}</small>}</span><b>{s.reps}</b>
     </li>)}</ol>
   </details>
 }
@@ -31,7 +31,7 @@ function Slot({plan, projected, history, pauseSeconds}) {
 export function NextSessions({context,plan,history,pauseSeconds}) {
   const meta = plan?.weeklyFor
   if (!meta || !context?.enabled || context.remaining < 2 || meta.week!==context.monday ||
-    meta.slot!==context.completed.length+1 || meta.target!==context.target) return null
+    meta.slot!==context.completed.length+1 || Boolean(meta.flex)!==context.flex || meta.target!==context.target) return null
   const future = previewWeek(context,builtinPlans[context.owner],meta.date,plan).slice(1)
   if (!future.length) return null
   return <section className="weekAhead" aria-label="Weitere Einheiten">
@@ -42,25 +42,36 @@ export function NextSessions({context,plan,history,pauseSeconds}) {
 
 export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,pauseSeconds}){
   const [chosen,setChosen]=useState('')
+  const [extras,setExtras]=useState([])
   const date=chosen>=c.suggested&&chosen<=c.sunday?chosen:c.suggested
-  const plans=previewWeek(c,builtinPlans[c.owner],date)
+  const plans=previewWeek({...c,extras},builtinPlans[c.owner],date)
   return <details className="planner" open={c.enabled}>
-    <summary><CalendarDays size={20}/>Wochenplan {c.enabled?'':'anpassen'}<small>{c.target}×</small><ChevronDown size={18}/></summary>
+    <summary><CalendarDays size={20}/>Wochenplan {c.enabled?'':'anpassen'}<small>{c.flex?'Flex':c.target+'×'}</small><ChevronDown size={18}/></summary>
     <div className="plannerBody">
       <strong>Wie oft trainierst du diese Woche?</strong>
       <div className="segmented" role="group" aria-label="Trainingseinheiten diese Woche">
-        {[1,2,3].map(n=><button type="button" key={n} className={c.enabled && c.target===n?'active':''} aria-pressed={c.enabled && c.target===n} onClick={()=>onTarget(n)}>{n}×</button>)}
+        {[1,2,3].map(n=><button type="button" key={n} className={c.enabled && !c.flex && c.target===n?'active':''} aria-pressed={c.enabled && !c.flex && c.target===n} onClick={()=>onTarget(n)}>{n}×</button>)}
       </div>
-      <p><strong>{c.completed.length} / {c.target} Einheiten</strong> · {c.remaining} offen</p>
+      <div className="segmented" style={{gridTemplateColumns:'1fr'}}>
+        <button type="button" aria-pressed={c.flex} className={c.flex?'active':''} style={{height:'auto',whiteSpace:'normal',padding:'12px'}} onClick={()=>{setChosen('');onTarget('flex')}}>Flex · Heute sicher, weitere Trainingstage ungewiss</button>
+      </div>
+      {c.flex ? <p>{c.completed.length ? 'Wochenziel erreicht.'+(c.remaining?' Eine zweite Einheit ist freiwillig.':'') : 'Eine volle Ganzkörpereinheit reicht für dein Wochenziel. FitFlow berücksichtigt die letzten 14 Tage.'}</p>
+        : <p><strong>{c.completed.length} / {c.target} Einheiten</strong> · {c.remaining} offen</p>}
       {!c.enabled ? <p className="ff3Note">FitFlow berücksichtigt deine bisherigen Einheiten und passt nur diese Woche an.</p>
         : !c.remaining ? <p className="ff3Note">Wochenziel erreicht! Nächsten Montag gilt wieder der Grundplan.</p>
         : c.suggested>c.sunday ? <p className="ff3Note">Diese Woche bleibt kein weiterer Termin mit einem Erholungstag dazwischen.</p>
         : <>
           <label>Nächster Trainingstag<input type="date" value={date} min={c.suggested} max={c.sunday} onChange={e=>setChosen(e.target.value)}/></label>
+          {c.flex && !c.completed.length && <div>
+            <p className="ff3Note">Optional am Schluss · je 3 Sätze, nur wenn du noch sauber trainierst</p>
+            {['Reverse Flys','Reverse Crunches'].map(name=><label key={name} style={{display:'flex',alignItems:'center',gap:8,minHeight:44}}>
+              <input type="checkbox" style={{width:20,height:20,appearance:'auto'}} checked={extras.includes(name)} onChange={()=>setExtras(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name])}/>{name}
+            </label>)}
+          </div>}
           <p className="ff3Note">Einheit aufklappen für alle Übungen inklusive Aufwärmen.</p>
           {plans.map((p,i)=><Slot key={p.id} plan={p} projected={i>0} history={history} pauseSeconds={pauseSeconds}/>)}
-          {plans.length<c.remaining && <p role="status">Ab diesem Datum passen mit einem Erholungstag dazwischen nur {plans.length} von {c.remaining} offenen Einheiten in diese Woche.</p>}
-          {plans.length>0 && <button className="ff3HeroButton" onClick={()=>onPrepare(date)}><span className="ff4Play"><Sparkles size={18}/></span>Einheit {plans[0].weeklyFor.slot} öffnen</button>}
+          {!c.flex && plans.length<c.remaining && <p role="status">Ab diesem Datum passen mit einem Erholungstag dazwischen nur {plans.length} von {c.remaining} offenen Einheiten in diese Woche.</p>}
+          {plans.length>0 && <button className="ff3HeroButton" onClick={()=>onPrepare(date,extras)}><span className="ff4Play"><Sparkles size={18}/></span>Einheit {plans[0].weeklyFor.slot} öffnen</button>}
         </>}
     </div>
   </details>

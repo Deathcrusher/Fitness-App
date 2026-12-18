@@ -23,6 +23,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const monday = mondayOf(today), sunday = shiftDate(monday,6)
   const enabled = preference?.week === monday && [1,2,3].includes(preference.target)
   const target = enabled ? preference.target : 3
+  const flex = enabled && target===2 && preference.flex===true
   const entries = history.filter(e=>e.date>=monday && e.date<=today && ownerOf(e)===owner)
   const compact = Object.values(customPlans).find(isCompact)
   const main = entries.filter(e=>{
@@ -39,7 +40,16 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const suggested = earliest>today ? earliest : today
   const remaining = Math.max(0,target-completed.length)
   const resetRegular = Boolean(preference?.week && preference.week < monday && !main.length)
-  return {owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
+  // Current week counts in full. Earlier work only adjusts exercise priority.
+  const prior = flex ? muscleSetsFor({history,log,owner,ownerOf,from:shiftDate(today,-13),to:monday}) : {}
+  const previous = {}
+  if(flex) for(const [key,rows] of Object.entries(log)){
+    if(!key.startsWith(owner+'::') || !Array.isArray(rows))continue
+    const recent=rows.filter(r=>r.date>=shiftDate(today,-13)&&r.date<=today&&r.sets?.length)
+      .sort((a,b)=>b.date.localeCompare(a.date))[0]
+    if(recent)previous[key.slice(owner.length+2)]=recent.sets.filter(Boolean).map(s=>s.w>0?s.w+' kg × '+s.r:s.r).join(' · ')
+  }
+  return {flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null
@@ -49,6 +59,7 @@ export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
     .filter((s,i,a)=>a.findIndex(x=>x.name===s.name)===i)
   const selected = []
   const projected = {...c.actual}
+  if(c.flex) for(const [m,v] of Object.entries(c.prior)) projected[m]=(projected[m]||0)+v*0.25
   const targets = {}
   for(const d of basePlan.days) for(const s of d.steps.filter(strength)) addMuscles(targets,musclesOf(s),plannedSets(s))
   const scale=c.target===1?.5:c.target===2?.8:1
@@ -62,7 +73,26 @@ export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
     const s=pool.filter(x=>!selected.includes(x)&&test(x)).sort((a,b)=>score(b)-score(a))[0]
     if(s){selected.push(s);addMuscles(projected,musclesOf(s),3)}
   }
-  if(preset){
+  if(c.flex && first){
+    // Secure a complete session even if no second date fits this week.
+    const options = [...(preset?.steps.filter(strength)||[]), ...pool]
+    const names=['Kniebeugen','Rumänisches Kreuzheben mit Kurzhanteln','Brustdrücken am Boden',
+      'Rudern mit Hanteln','Schulterdrücken','Seitheben','Bizeps-Curls','Trizepsstrecken',
+      'Wrist Curls','Wadenheben stehend','Plank']
+    for(const name of names){
+      const step=options.find(s=>s.name===name) || (name==='Trizepsstrecken' && pool.find(s=>s.name==='Überkopf-Trizepsstrecken'))
+      if(step)selected.push(step)
+    }
+    // Keep compound lifts first, then prioritize less trained areas in each block.
+    for(const [start,end] of [[0,5],[5,10]]){
+      const block=selected.slice(start,end).sort((a,b)=>score(b)-score(a))
+      selected.splice(start,block.length,...block)
+    }
+    for(const name of ['Reverse Flys','Reverse Crunches']){
+      const step=pool.find(s=>s.name===name)
+      if(step && c.extras?.includes(name))selected.push({...step,optional:true,reps:'3 x 12-15'})
+    }
+  } else if(preset){
     for(const s of preset.steps.filter(strength).slice(0,cap)) if(!selected.some(x=>x.name===s.name))selected.push(s)
   } else {
     for(const m of ['quads','hamstrings','back','chest','shoulders','calves','triceps','biceps','forearms','abs']){
@@ -73,13 +103,14 @@ export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   }
   if(!selected.length)return null
   const order=s=>s.type==='lower'?0:s.type==='core'?3:Object.keys(musclesOf(s)).length>=3?1:2
-  const steps=[...warmupSteps(),...selected.sort((a,b)=>order(a)-order(b)).map(s=>{
+  const steps=[...warmupSteps(),...(c.flex && first ? selected : selected.sort((a,b)=>order(a)-order(b))).map(s=>{
     const {per}=parseSets(s.reps)
-    return {...s,sets:3,reps:'3 x '+per}
+    const last=c.previous?.[s.name]
+    return {...s,...(last?{lastPerformance:last,detail:s.detail+' · Zuletzt: '+last}:{}),sets:3,reps:'3 x '+per}
   })]
-  const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot:c.completed.length+1}
-  return {id:'weekly-'+c.owner+'-'+c.monday+'-'+c.target+'-'+weeklyFor.slot+'-'+date,owner:c.owner,name:'Smart Wochenplan',title:'Adaptives Ganzkörpertraining',accent:'green',equipment:basePlan.equipment,weeklyFor,
-    days:[{title:'Einheit '+weeklyFor.slot+' / '+c.target,focus:'Ganzkörper · Wochen-Ausgleich',tone:'Drei Sätze je Übung. Fokus: '+(c.priorities.join(', ')||'ausgewogener Ganzkörperaufbau')+'. Keine erzwungenen Gewichtssprünge.',steps}]}
+  const weeklyFor={...(c.flex?{flex:true}:{}),owner:c.owner,week:c.monday,date,target:c.target,slot:c.completed.length+1}
+  return {id:'weekly-'+c.owner+'-'+c.monday+'-'+(c.flex?'flex':c.target)+'-'+weeklyFor.slot+'-'+date,owner:c.owner,name:'Smart Wochenplan',title:'Adaptives Ganzkörpertraining',accent:'green',equipment:basePlan.equipment,weeklyFor,
+    days:[{title:c.flex?(first?'Flex · Ganzkörper':'Flex · Zusatzeinheit'):'Einheit '+weeklyFor.slot+' / '+c.target,focus:'Ganzkörper · Wochen-Ausgleich',tone:c.flex?'Drei Sätze pro Übung. Lass etwa zwei saubere Wiederholungen in Reserve. Optionale Übungen kannst du überspringen.':'Drei Sätze je Übung. Fokus: '+(c.priorities.join(', ')||'ausgewogener Ganzkörperaufbau')+'. Keine erzwungenen Gewichtssprünge.',steps}]}
 }
 
 // Project full completion for display only. Each slot is generated by the same

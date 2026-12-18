@@ -32,7 +32,7 @@ function SmartCoach({ context, onSmart, pauseSeconds, history }) {
 export default function HomeStudio({owner,ownerName,programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,weeklyPanel}){
  const profile=goalFor(owner,programId),today=localDate(),monday=shiftDate(today,-((new Date().getDay()+6)%7)),dates=new Set(history.map(e=>e.date))
  const balance=isMaintenance(owner), HeroIcon=balance?HeartPulse:Dumbbell
- const displayCount=weekly?.enabled?weekly.completed.length:weekCount, displayGoal=weekly?.enabled?weekly.target:goal
+ const displayCount=weekly?.enabled?weekly.completed.length:weekCount, displayGoal=weekly?.enabled?weekly.goal:goal
  const progress=displayGoal>0?Math.max(0,Math.min(1,displayCount/displayGoal)):0
 
  return <section className="ff3Page ff3Home">
