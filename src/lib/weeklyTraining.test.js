@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { builtinPlans, warmupSteps } from './plans'
-import { weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
+import { refreshFlexPreview, weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
 import { musclesOf, addMuscles, plannedSets } from './muscles'
 const basePlan=builtinPlans.rene
 const monday='2026-12-07'
@@ -75,10 +75,20 @@ describe('flexible week',()=>{
     expect(c.goal).toBe(1)
     const plans=previewWeek(c,basePlan)
     expect(plans.map(p=>p.weeklyFor.date)).toEqual(['2026-12-11','2026-12-13'])
-    expect(work(plans[0])).toHaveLength(11)
+    expect(work(plans[0])).toHaveLength(12)
+    const names=work(plans[0]).map(s=>s.name)
+    expect(names.slice(names.indexOf('Wrist Curls')-1,names.indexOf('Wrist Curls')+1)).toEqual(['Reverse Curls','Wrist Curls'])
+    const plan=plans[0],day=plan.days[0]
+    const old={p:{...plan,days:[{...day,steps:day.steps.filter(s=>s.name!=='Reverse Curls')}]}}
+    const saved={person:'p',overview:true,phase:'work'}
+    const updated=refreshFlexPreview(old,saved,c.today,basePlan)
+    expect(updated.p.days[0].steps.length).toBe(day.steps.length)
+    expect(refreshFlexPreview(updated,saved,c.today,basePlan)).toBe(updated)
+    expect(refreshFlexPreview(old,{...saved,overview:false},c.today,basePlan)).toBe(old)
+    expect(refreshFlexPreview(old,{...saved,setsDone:1},c.today,basePlan)).toBe(old)
     expect(work(plans[0]).every(s=>plannedSets(s)===3)).toBe(true)
     const extras=['Reverse Flys','Reverse Crunches']
-    expect(work(previewWeek({...c,extras},basePlan)[0]).slice(11).map(s=>s.name)).toEqual(extras)
+    expect(work(previewWeek({...c,extras},basePlan)[0]).slice(12).map(s=>s.name)).toEqual(extras)
     expect(previewWeek(flex([],'2026-12-12'),basePlan)).toHaveLength(1)
     expect(flex([],'2026-12-14').flex).toBe(false)
   })

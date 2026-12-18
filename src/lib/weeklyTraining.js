@@ -89,6 +89,7 @@ export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
       const block=selected.slice(start,end).sort((a,b)=>score(b)-score(a))
       selected.splice(start,block.length,...block)
     }
+    addReverseCurls(selected,basePlan)
     for(const name of ['Reverse Flys','Reverse Crunches']){
       const step=pool.find(s=>s.name===name)
       if(step && c.extras?.includes(name))selected.push({...step,optional:true,reps:'3 x 12-15'})
@@ -164,4 +165,26 @@ function balanceSession(c,base,date){
       focus:(cardioDay?'Rumpf':'Ganzkörper')+' & '+cardio.name,
       tone:'Zwei ruhige Sätze pro Übung. Behalte dein gewohntes Gewicht, solange die Bewegung sauber bleibt.',
       steps:[...warmupSteps(),...work,cardio]}]}
+}
+
+function addReverseCurls(steps,base){
+  const wrist=steps.findIndex(s=>s.name==='Wrist Curls')
+  const reverse=base.days.flatMap(d=>d.steps).find(s=>s.name==='Reverse Curls')
+  if(wrist>=0 && reverse && !steps.some(s=>s.name===reverse.name)){
+    steps.splice(wrist,0,{...reverse,sets:3,reps:'3 x 10-12'})
+  }
+}
+
+// Upgrade only an untouched preview. Logged sets and custom order use step indices.
+export function refreshFlexPreview(plans,saved,today,base){
+  const plan=plans[saved.person]
+  const meta=plan?.weeklyFor
+  if(!meta?.flex || meta.owner!=='rene' || meta.slot!==1 || meta.date!==today ||
+    !saved.overview || saved.phase!=='work' || saved.order || saved.stepIndex || saved.setIndex ||
+    saved.setsDone || Object.keys(saved.doneSteps||{}).length || Object.keys(saved.sessionLog||{}).length)return plans
+  const day=plan.days[0]
+  const steps=[...day.steps]
+  addReverseCurls(steps,base)
+  if(steps.length===day.steps.length)return plans
+  return {...plans,[saved.person]:{...plan,days:[{...day,steps}]}}
 }

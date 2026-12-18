@@ -85,7 +85,7 @@ import { ENERGY_ID, ENERGY_MODES, energyPlan, workSecondsFor } from './lib/energ
 import { CORE_SPECIAL_ID, coreSpecial } from './lib/coreSpecial'
 import { nextDueDay } from './lib/schedule'
 import { smartContext, buildSmartPlan } from './lib/smartTraining'
-import { WEEK_PLAN_KEY, loadWeekPlans, weeklyContext, buildWeeklyPlan } from './lib/weeklyTraining'
+import { WEEK_PLAN_KEY, loadWeekPlans, refreshFlexPreview, weeklyContext, buildWeeklyPlan } from './lib/weeklyTraining'
 import WeeklyPlanner, { NextSessions } from './components/WeeklyPlanner'
 import { COUNTDOWN_FROM, coachEnabled, countWord, say, setCoachEnabled, unlockCoach } from './lib/coach'
 import { newlyUnlocked } from './lib/achievements'
@@ -124,7 +124,7 @@ const PAUSE_PRESETS = [30, 60, 90]
 const WORK_PRESETS = [20, 30, 45, 60, 90]
 const APP_VERSION = __APP_VERSION__
 export default function App() {
-  const [customPlans, setCustomPlans] = useState(loadCustomPlans)
+  const [customPlans, setCustomPlans] = useState(()=>refreshFlexPreview(loadCustomPlans(),loadState(),dateKey(),builtinPlans.rene))
   const [videos, setVideos] = useState(loadVideos)
   const [history, setHistory] = useState(loadHistory)
   const [weekPlans, setWeekPlans] = useState(loadWeekPlans)
