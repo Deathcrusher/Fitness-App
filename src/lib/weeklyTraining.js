@@ -25,9 +25,9 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const target = enabled ? preference.target : 3
   const flex = enabled && target===2 && preference.flex===true
   const entries = history.filter(e=>e.date>=monday && e.date<=today && ownerOf(e)===owner)
-  const compact = Object.values(customPlans).find(isCompact)
+  const compact = owner==='rene' ? Object.values(customPlans).find(isCompact) : null
   const main = entries.filter(e=>{
-    const recognized = e.programId===owner || e.smartFor?.owner===owner || e.weeklyFor?.owner===owner || customPlans[e.programId]?.weeklyFor?.owner===owner || isCompact(customPlans[e.programId])
+    const recognized = (owner==='connie' && ['connie-energy-balance-v1','connie-fat-loss-fitness-20261207'].includes(e.programId)) || e.programId===owner || e.smartFor?.owner===owner || e.weeklyFor?.owner===owner || customPlans[e.programId]?.weeklyFor?.owner===owner || isCompact(customPlans[e.programId])
     if (!recognized) return false
     if (Number.isInteger(e.strengthExercises)) return e.strengthExercises>=3
     return e.muscles ? Object.values(e.muscles).some(v=>v>0) : (e.sets==null || e.sets>0)
@@ -41,9 +41,9 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const remaining = Math.max(0,target-completed.length)
   const resetRegular = Boolean(preference?.week && preference.week < monday && !main.length)
   // Current week counts in full. Earlier work only adjusts exercise priority.
-  const prior = flex ? muscleSetsFor({history,log,owner,ownerOf,from:shiftDate(today,-13),to:monday}) : {}
+  const prior = (flex || owner==='connie') ? muscleSetsFor({history,log,owner,ownerOf,from:shiftDate(today,-13),to:monday}) : {}
   const previous = {}
-  if(flex) for(const [key,rows] of Object.entries(log)){
+  if(flex || owner==='connie') for(const [key,rows] of Object.entries(log)){
     if(!key.startsWith(owner+'::') || !Array.isArray(rows))continue
     const recent=rows.filter(r=>r.date>=shiftDate(today,-13)&&r.date<=today&&r.sets?.length)
       .sort((a,b)=>b.date.localeCompare(a.date))[0]
@@ -53,6 +53,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null
+  if(c.owner==='connie')return balanceSession(c,basePlan,date)
   const first = c.completed.length===0
   const preset = first && c.target===2 ? c.compact?.days[0] : null
   const pool = [...basePlan.days.flatMap(d=>d.steps.filter(strength)),...(c.compact?.days.flatMap(d=>d.steps.filter(strength))||[])]
@@ -134,4 +135,33 @@ export function previewWeek(context, basePlan, date = context.suggested, current
     date = next
   }
   return result
+}
+
+// Keep maintenance sessions independent of strength presets.
+function balanceSession(c,base,date){
+  const slot=c.completed.length+1
+  const pool=base.days.flatMap(d=>d.steps)
+  const load=m=>(c.actual[m]||0)+(c.prior[m]||0)*0.25
+  const cardioDay=c.target===3 && slot===2
+  const legs=load('quads')>0 && slot>1?'Ausfallschritte':'Kniebeugen'
+  const push=load('chest')>load('shoulders')?'Schulterdrücken':'Brustdrücken am Boden'
+  const core=load('abs')>load('obliques')?'Russian Twists':'Plank'
+  const names=cardioDay ? ['Glute Bridge','Plank','Bicycle Crunches']
+    : [legs,'Rudern mit Hanteln',push,'Glute Bridge',core]
+  const work=names.map(name=>{
+    const step=pool.find(s=>s.name===name)
+    const per=name==='Plank'?'20-30 Sek':name==='Ausfallschritte'?'8 je Bein':name==='Russian Twists'||name==='Bicycle Crunches'?'12 gesamt':'8-12'
+    return {...step,sets:2,reps:'2 x '+per,lastPerformance:c.previous[name]}
+  })
+  const bike=c.cardio==='bike'
+  const minutes=bike?10:20
+  const cardio={type:'cardio',name:bike?'Hometrainer':'Hula Hoop',move:bike?'bike':'hulaHoop',
+    detail:'Beginne locker. Wähle ein Tempo, bei dem du noch sprechen kannst.',durationSec:minutes*60,reps:minutes+' Min'}
+  const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot,flex:c.flex}
+  const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,cardio.move].join('-')
+  return {id,owner:c.owner,name:'Fit & Straff',title:'Kraft & Ausdauer',accent:base.accent,equipment:base.equipment,weeklyFor,
+    days:[{title:c.flex?(slot===1?'Flex · Ganzkörper':'Flex · Freiwillige Einheit'):'Einheit '+slot+' / '+c.target,
+      focus:(cardioDay?'Rumpf':'Ganzkörper')+' & '+cardio.name,
+      tone:'Zwei ruhige Sätze pro Übung. Behalte dein gewohntes Gewicht, solange die Bewegung sauber bleibt.',
+      steps:[...warmupSteps(),...work,cardio]}]}
 }

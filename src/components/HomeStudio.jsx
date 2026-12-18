@@ -55,6 +55,11 @@ export default function HomeStudio({owner,ownerName,programId,plan,day,history,w
   {!active && plan.smartFor && <button className="ff3TextButton" onClick={onRegular}>Zum Grundtraining zurück <ChevronRight size={17}/></button>}
   </div>
   <div className="dayStats">
+  {balance && <article className="ff3Panel ff4NutritionCard">
+    <div className="ff3PanelHead"><div><span className="ff3Kicker">Dein Ziel</span><h2>Abnehmen & Kraft erhalten</h2></div><span className="ff4PanelIcon"><HeartPulse size={22}/></span></div>
+    <p className="ff3Note">Diese Woche hast du {Math.round(history.filter(e=>e.date>=monday && e.date<=today).reduce((sum,e)=>sum+(Number(e.durationSec)||0),0)/60)} Minuten trainiert.</p>
+  </article>}
+  
   <article className="ff3Panel ff4Rhythm">
    <div className="ff4WeekHead"><div><h2>Diese Woche</h2><p className="ff3Note">{displayCount} {displayCount===1?'Training':'Trainings'} abgeschlossen</p></div><div className="ff4WeekRing" aria-label={displayCount+' von '+displayGoal+' Trainings'}><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" className="ff4RingTrack"/><circle cx="40" cy="40" r="34" className="ff4RingValue" pathLength="100" strokeDasharray={progress*100+' 100'} transform="rotate(-90 40 40)"/></svg><strong>{displayCount}<small>/{displayGoal}</small></strong></div></div>
    <div className="ff3Week">{['Mo','Di','Mi','Do','Fr','Sa','So'].map((d,i)=>{const date=shiftDate(monday,i),done=dates.has(date);return <div key={d}><small>{d}</small><span className={(done?'done ':'')+(date===today?'today':'')} aria-label={date+(done?' Training absolviert':'')}>{done?<Check size={17}/>:Number(date.slice(-2))}</span></div>})}</div>

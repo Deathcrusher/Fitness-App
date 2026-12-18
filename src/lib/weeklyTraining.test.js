@@ -95,3 +95,27 @@ describe('flexible week',()=>{
     expect(previewWeek(flex([done],'2026-12-12'),basePlan)[0].weeklyFor.date).toBe('2026-12-13')
   })
 })
+
+describe('Connie weekly training',()=>{
+  const base=builtinPlans.connie
+  const context=(target=2,history=[])=>weeklyContext({owner:'connie',today:monday,history,basePlan:base,ownerOf:e=>e.owner,preference:{week:monday,target,flex:target===2}})
+  it('keeps strength presets separate and includes timed cardio',()=>{
+    const c=context()
+    const plans=previewWeek(c,base)
+    expect(plans).toHaveLength(2)
+    expect(c.goal).toBe(1)
+    const work=plans[0].days[0].steps.filter(s=>s.type!=='warmup')
+    expect(work).toHaveLength(6)
+    expect(work.slice(0,5).every(s=>s.type && plannedSets(s)===2)).toBe(true)
+    expect(work.at(-1).durationSec).toBe(1200)
+    expect(plans[1].days[0].steps.some(s=>s.name==='Ausfallschritte')).toBe(true)
+    expect(previewWeek({...c,cardio:'bike'},base).every(p=>p.days[0].steps.at(-1).durationSec===600)).toBe(true)
+  })
+  it('supports one or three sessions and respects profile boundaries',()=>{
+    expect(previewWeek(context(1),base)).toHaveLength(1)
+    const plans=previewWeek(context(3,[entry(0,monday)]),base)
+    expect(plans).toHaveLength(3)
+    expect(plans[1].days[0].steps.filter(s=>s.type!=='warmup')).toHaveLength(4)
+    expect(plans.every(p=>p.owner==='connie')).toBe(true)
+  })
+})

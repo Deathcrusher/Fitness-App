@@ -289,7 +289,7 @@ export default function App() {
     : { key: draftKey, ...draftFor({ log, owner: currentOwner, step: currentStep, setIndex, today, sessionSets: sessionLog[stepIndex] }) }
   const sessionVolume = Object.values(sessionLog).reduce((n, sets) => n + volumeOf(sets || []), 0)
   const weekCount = weekCountOf(personalHistory)
-  const weekly = currentOwner==='rene' ? weeklyContext({owner:currentOwner,today,history:personalHistory,customPlans,basePlan:builtinPlans[currentOwner],log,ownerOf:e=>ownerOfEntry(e,customPlans),preference:weekPlans[currentOwner]}) : null
+  const weekly = ['rene','connie'].includes(currentOwner) ? weeklyContext({owner:currentOwner,today,history:personalHistory,customPlans,basePlan:builtinPlans[currentOwner],log,ownerOf:e=>ownerOfEntry(e,customPlans),preference:weekPlans[currentOwner]}) : null
   const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
   const weeklyStartBlocked = Boolean(plan.weeklyFor && (!weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.date!==today || Boolean(plan.weeklyFor.flex)!==weekly.flex || plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1))
   const smart = activeWorkout || weekly?.enabled ? null : smartContext({ owner:currentOwner, basePlan:builtinPlans[currentOwner], history:personalHistory, today })
@@ -716,9 +716,9 @@ export default function App() {
     if (plan.weeklyFor) setPerson(currentOwner)
   }
 
-  function openWeekly(date,extras) {
+  function openWeekly(date,extras,cardio) {
     if (activeWorkout || !weekly) return
-    const p=buildWeeklyPlan({context:{...weekly,extras},basePlan:builtinPlans[currentOwner],date})
+    const p=buildWeeklyPlan({context:{...weekly,extras,cardio},basePlan:builtinPlans[currentOwner],date})
     if(!p)return
     setCustomPlans(cp=>({...cp,[p.id]:p}))
     setPerson(p.id)
@@ -1128,9 +1128,9 @@ export default function App() {
                       {isTimed && (
                         <div className="restPresets" aria-label="Übungs-Dauer">
                           <span>Dauer</span>
-                          {(person === ENERGY_ID && currentStep.type === 'cardio' ? [300,600,900,1200] : WORK_PRESETS).map((preset) => (
+                          {((person === ENERGY_ID || (maintenance && plan.weeklyFor)) && currentStep.type === 'cardio' ? [300,600,900,1200] : WORK_PRESETS).map((preset) => (
                             <button key={preset} className={workSeconds === preset ? 'active' : ''} onClick={() => changeWork(preset)}>
-                              {preset >= 60 && person === ENERGY_ID && currentStep.type === 'cardio' ? preset / 60 + ' Min' : preset + 's'}
+                              {preset >= 60 && (person === ENERGY_ID || (maintenance && plan.weeklyFor)) && currentStep.type === 'cardio' ? preset / 60 + ' Min' : preset + 's'}
                             </button>
                           ))}
                         </div>
