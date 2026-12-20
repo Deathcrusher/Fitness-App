@@ -16,8 +16,8 @@ describe('Personal fitness goals',()=>{
  })
  it('uses maintenance suggestions rather than automatic load increases',()=>{
  const s={name:'Bizeps-Curls',type:'upper',reps:'2 x 8'}
- const last={date:'2026-11-23',sets:[{w:5,r:8,f:1}]}
- expect(suggestion(last,[8,8],s,null,'rene').kind).toBe('up')
+ const last={date:'2026-11-23',sets:[{w:5,r:8,f:1},{w:5,r:8,f:1}]}
+ expect(suggestion(last,[8,8],s,null,'rene')).toMatchObject({kind:'up',w:5,r:9})
  expect(suggestion(last,[8,8],s,null,'connie')).toMatchObject({kind:'hold',w:5,r:8})
  expect(draftFor({log:{'connie::Bizeps-Curls':[last]},owner:'connie',step:s,setIndex:0,today:'2026-11-25'}).w).toBe(5)
  expect(goalFor('connie','connie-energy-balance-v1').title).toBe('Energy & Balance')

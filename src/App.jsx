@@ -290,11 +290,12 @@ export default function App() {
   const weighted = usesWeight(currentStep)
   const lastLog = loggable ? lastEntry(log, currentOwner, currentStep.name, today) : null
   const comeback = loggable ? comebackOf(log, currentOwner, currentStep.name, today) : null
-  const sug = loggable ? suggestion(lastLog, targetRange(currentStep.reps), currentStep, comeback, currentOwner) : null
+  const options = {dumbbells:gear.dumbbells,required:effectiveSets}
+  const sug = loggable ? suggestion(lastLog, targetRange(currentStep.reps), currentStep, comeback, currentOwner, options) : null
   const draftKey = `${sessionKey}:${stepIndex}:${setIndex}`
   const currentDraft = draft?.key === draftKey
     ? draft
-    : { key: draftKey, ...draftFor({ log, owner: currentOwner, step: currentStep, setIndex, today, sessionSets: sessionLog[stepIndex] }) }
+    : { key: draftKey, ...draftFor({ options, log, owner: currentOwner, step: currentStep, setIndex, today, sessionSets: sessionLog[stepIndex] }) }
   const sessionVolume = Object.values(sessionLog).reduce((n, sets) => n + volumeOf(sets || []), 0)
   const weekCount = weekCountOf(personalHistory)
   const weekly = ['rene','connie'].includes(currentOwner) ? weeklyContext({owner:currentOwner,today,history:personalHistory,customPlans,basePlan:builtinPlans[currentOwner],log,ownerOf:e=>ownerOfEntry(e,customPlans),preference:weekPlans[currentOwner]}) : null
@@ -1071,6 +1072,7 @@ export default function App() {
                       key={draftKey}
                       draft={currentDraft}
                       onDraft={(d) => setDraft({ ...d, key: draftKey })}
+                      dumbbells={currentOwner==='rene'?gear.dumbbells:null}
                       weighted={weighted}
                       last={lastLog}
                       sug={setIndex === 0 && !(sessionLog[stepIndex] || []).some(Boolean) ? sug : null}
@@ -1320,6 +1322,7 @@ export default function App() {
           voiceOn={voiceOn}
           onVoice={toggleVoice}
           gear={gear}
+          home={currentOwner==='rene'}
           onGear={setGear}
           ownerName={ownerName}
           onClose={() => setSettingsOpen(false)}

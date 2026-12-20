@@ -79,7 +79,7 @@ export function dumbbellWeek(c,base,date) {
     owner:c.owner,name:'Smart Wochenplan',title:'Muskelaufbau zu Hause',accent:'green',
     equipment:'Kurzhanteln & Körpergewicht',weeklyFor,
     days:[{title:c.flex?(first?'Flex · Ganzkörper':'Flex · Zusatzeinheit'):'Einheit '+slot+' / '+c.target,
-      focus,tone:'Lass etwa zwei saubere Wiederholungen in Reserve. Erst nach drei sauberen Sätzen am oberen Ende das Gewicht in kleinen Schritten erhöhen.',
+      focus,tone:'Lass etwa zwei saubere Wiederholungen in Reserve. Steigere zuerst die Wiederholungen. Wähle die Hantel pro Hand selbst.',
       steps:[...warmupSteps(),...work]}],
   }
 }
