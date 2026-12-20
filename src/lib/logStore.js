@@ -1,3 +1,4 @@
+import {homeTarget,weightOptions} from './dumbbells'
 import { builtinPlans, parseSets, timedSeconds } from './plans'
 import { MOVES, moveFor } from './figure/moves'
 import { comebackFor, smartSuggestion } from './training'
@@ -115,7 +116,11 @@ export function isRecord(previous, set) {
 }
 
 /** Steigerungsvorschlag: doppelte Progression plus Gefühl und Comeback nach Pausen */
-export function suggestion(last, range, step, comeback = null, owner) {
+export function suggestion(last, range, step, comeback = null, owner, options={}) {
+  if(owner==='rene'&&(!step?.gentle||Number.isFinite(step.smartScale))){
+    const target=homeTarget(last,range,weightOptions(options.dumbbells),options.required??parseSets(step?.reps).sets,comeback,step?.smartScale)
+    if(target)return target
+  }
   if (step?.gentle) return null // No automatic progression for this flexible starter program.
   if (isMaintenance(owner)) {
     if (!last?.sets?.length) return null
@@ -133,16 +138,17 @@ export function comebackOf(log, owner, name, today) {
 }
 
 /** Startwerte für einen Satz */
-export function draftFor({ log, owner, step, setIndex, today, sessionSets }) {
+export function draftFor({ log, owner, step, setIndex, today, sessionSets, options }) {
   const range = targetRange(step.reps)
   const prevThisSession = sessionSets?.[setIndex - 1]
   if (prevThisSession) return { w: prevThisSession.w, r: prevThisSession.r, f: prevThisSession.f }
   const last = lastEntry(log, owner, step.name, today)
+  const sug = suggestion(last, range, step, comebackOf(log, owner, step.name, today), owner, options)
+  if (owner==='rene'&&sug) return {w:sug.w,r:sug.r}
   if (Number.isFinite(step?.smartScale)) {
     const w = Math.max(0, ...(last?.sets || []).filter(Boolean).map(s => Number(s.w) || 0))
     return { w: Math.floor(w * step.smartScale * 2) / 2, r: range[0] }
   }
-  const sug = suggestion(last, range, step, comebackOf(log, owner, step.name, today), owner)
   if (sug) return { w: sug.w, r: sug.r }
   if (step?.gentle) return { w: 0, r: range[0] }
   if (last) {

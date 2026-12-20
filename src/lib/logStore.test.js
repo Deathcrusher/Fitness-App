@@ -59,9 +59,9 @@ describe('upsertEntry', () => {
 })
 
 describe('draftFor', () => {
-  it('nimmt den Vorschlag als Startwert', () => {
+  it('nimmt für frühere 10 kg die leichtere verfügbare Hantel', () => {
     const log = { 'rene::Rudern': [entry('2026-10-20', [{ w: 10, r: 10 }, { w: 10, r: 10 }])] }
-    expect(draftFor({ log, owner: 'rene', step: rudern, setIndex: 0, today: '2026-10-22', sessionSets: [] })).toEqual({ w: 11, r: 10 })
+    expect(draftFor({ log, owner: 'rene', step: rudern, setIndex: 0, today: '2026-10-22', sessionSets: [] })).toEqual({ w: 5, r: 10 })
   })
   it('übernimmt im selben Training den vorherigen Satz', () => {
     expect(draftFor({ log: {}, owner: 'rene', step: rudern, setIndex: 1, today: 'x', sessionSets: [{ w: 12, r: 9 }] })).toEqual({ w: 12, r: 9 })
@@ -111,4 +111,28 @@ it('uses the Saturday overhead extension for both names without merging other ex
   expect(lastEntry(log,'rene','Trizepsstrecken').date).toBe('2026-12-12')
   expect(lastEntry(log,'rene','Trizepsdrücken')).toBeNull()
   expect(lastEntry(log,'connie','Überkopf-Trizepsstrecken')).toBeNull()
+})
+
+describe('Kurzhanteln zu Hause',()=>{
+  const plan=(w,reps,feel=2)=>suggestion({sets:reps.map(r=>({w,r,f:feel}))},[8,12],rudern,null,'rene')
+  it('erhöht nur Wiederholungen und nutzt den schwächsten Satz',()=>{
+    for(const w of [5,16]){
+      expect(plan(w,[12,12,12],1)).toMatchObject({kind:'up',w,r:13})
+      expect(plan(w,[16,15,14])).toMatchObject({kind:'up',w,r:15})
+      expect(plan(w,[15,15,15],3)).toMatchObject({kind:'hold',w,r:15})
+      expect(plan(w,[12,12])).toMatchObject({kind:'hold',w,r:12})
+      expect(plan(w,[30,30,30])).toMatchObject({kind:'hold',w,r:30})
+    }
+  })
+  it('respektiert manuelle Satzzahl und zusätzliche Hanteln',()=>{
+    const last={sets:[{w:7.5,r:10},{w:7.5,r:10}]}
+    expect(suggestion(last,[8,12],rudern,null,'rene',{dumbbells:[16,7.5,5],required:2})).toMatchObject({w:7.5,r:11})
+  })
+  it('vermeidet nicht verfügbare Gewichte im Smart-Plan und nach Pausen',()=>{
+    const log={'rene::Rudern':[entry('2026-10-20',[{w:16,r:12}])]}
+    const args={log,owner:'rene',step:rudern,setIndex:0,today:'2026-11-22'}
+    expect(draftFor(args).w).toBe(5)
+    expect(draftFor({...args,today:'2026-10-22',step:{...rudern,gentle:true,smartScale:0.8}}).w).toBe(5)
+    expect(log['rene::Rudern'][0].sets[0].w).toBe(16)
+  })
 })

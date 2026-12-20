@@ -57,19 +57,26 @@ function PlateHint({ weight, gear }) {
   )
 }
 
-export default function SetLogger({ draft, onDraft, weighted, last, sug, doneSets, setIndex, gear }) {
+export default function SetLogger({ draft, onDraft, weighted, last, sug, doneSets, setIndex, gear, dumbbells }) {
   const [showWeight, setShowWeight] = useState(false)
   const withWeight = weighted || showWeight || draft.w > 0
   return (
     <div className="setLogger">
       <div className={`stepperGrid${withWeight ? '' : ' single'}`}>
-        {withWeight && (
+        {withWeight && dumbbells ? (
+          <div className="stepperField">
+            <span className="stepperLabel">kg pro Hantel</span>
+            <div className="homeWeights" role="group" aria-label="Gewicht pro Hantel in kg">
+              {[0,...dumbbells].map(w=><button type="button" key={w} aria-pressed={draft.w===w} onClick={()=>onDraft({...draft,w})}>{fmtNum(w)}</button>)}
+            </div>
+          </div>
+        ) : withWeight && (
           <Stepper label="Gewicht" value={draft.w} unit="kg" step={1} decimals onChange={(w) => onDraft({ ...draft, w })} />
         )}
         <Stepper label="Wiederholungen" value={draft.r} step={1} max={200} onChange={(r) => onDraft({ ...draft, r })} />
       </div>
 
-      {withWeight && <PlateHint weight={draft.w} gear={gear} />}
+      {withWeight && !dumbbells && <PlateHint weight={draft.w} gear={gear} />}
 
       <div className="feelRow" role="radiogroup" aria-label="Wie hat sich der Satz angefühlt?">
         <span>Wie war der Satz?</span>

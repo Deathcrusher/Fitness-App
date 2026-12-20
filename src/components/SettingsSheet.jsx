@@ -3,6 +3,7 @@ import { Download, Minus, Plus, Upload, X } from 'lucide-react'
 import { exportData } from '../lib/backup'
 import { coachSupported, say } from '../lib/coach'
 import { PLATE_CHOICES } from '../lib/storage'
+import { weightOptions, homeWeights } from '../lib/dumbbells'
 import { fmtNum } from '../lib/training'
 import ReminderSection from './ReminderSection'
 import CloudBackupSection from './CloudBackupSection'
@@ -11,7 +12,10 @@ const BARS = [[0, 'Keine'], [2, 'Kurzhantel 2 kg'], [2.5, 'Kurzhantel 2,5 kg'], 
 
 const THEMES = [['system', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']]
 
-export default function SettingsSheet({ theme, onTheme, goal, onGoal, voiceOn, onVoice, gear, onGear, ownerName, version, onClose, children }) {
+export default function SettingsSheet({ theme, onTheme, goal, onGoal, voiceOn, onVoice, gear, onGear, home, ownerName, version, onClose, children }) {
+  const [kg,setKg]=useState('')
+  const n=Number(kg.replace(',','.'))
+  const valid=n>=0.1&&n<=500&&Number.isInteger(n*10)&&!gear?.dumbbells?.includes(n)
   const fileRef = useRef(null)
   const [status, setStatus] = useState(null)
   const [pending, setPending] = useState(null)
@@ -88,7 +92,20 @@ export default function SettingsSheet({ theme, onTheme, goal, onGoal, voiceOn, o
 
         <ReminderSection name={ownerName} goal={goal} />
 
-        {gear && (
+        {gear && home ? (
+          <section className="setSection">
+            <h4>Meine Kurzhanteln</h4>
+            <p className="setHint">Gewicht pro Hantel inklusive Stange. Zum Entfernen antippen. Änderungen gelten auf diesem Gerät.</p>
+            <div className="homeWeights">
+              {gear.dumbbells.map(w=><button key={w} type="button" disabled={gear.dumbbells.length===1} aria-label={fmtNum(w)+' kg entfernen'} onClick={()=>onGear({...gear,dumbbells:gear.dumbbells.filter(v=>v!==w)})}>{fmtNum(w)} kg ×</button>)}
+            </div>
+            <div className="homeWeights">
+              <input aria-label="Neue Kurzhantel in kg" placeholder="kg" inputMode="decimal" value={kg} onChange={e=>setKg(e.target.value)}/>
+              <button type="button" disabled={!valid} onClick={()=>{onGear({...gear,dumbbells:weightOptions([...gear.dumbbells,n])});setKg('')}}>Hinzufügen</button>
+              <button type="button" onClick={()=>onGear({...gear,dumbbells:homeWeights})}>Standard</button>
+            </div>
+          </section>
+        ) : gear && (
           <section className="setSection">
             <h4>Hanteln &amp; Scheiben</h4>
             <div className="switchRow">

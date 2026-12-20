@@ -93,3 +93,10 @@ html[data-theme="dark"] .ff3App{--ff-action-ink:#101913;--ff-control-shadow:none
 }
 @media(min-width:760px){.ff3App .sheet{border-radius:24px 24px 0 0}}
 @media(prefers-reduced-motion:reduce){.ff3App button,.ff3App .sheet{transition:none!important;animation:none!important}}
+
+.homeWeights{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:5px 0}
+.homeWeights button,.homeWeights input{min-width:36px;flex:1;min-height:44px;background:var(--atlas,#82958e18);color:inherit;border:1px solid #87999155;border-radius:12px;padding:4px;font:inherit;font-weight:650;font-size:14px;font-variant-numeric:tabular-nums}
+.homeWeights button{cursor:pointer}
+.homeWeights button[aria-pressed=true]{color:white;background:#116553;border-color:#116553}
+.homeWeights button:disabled{opacity:.55}
+.homeWeights input{width:62px;padding:8px}
