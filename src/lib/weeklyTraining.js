@@ -1,4 +1,5 @@
-import { parseSets, warmupSteps } from './plans'
+import { dumbbellWeek } from './dumbbellWeek'
+import { warmupSteps } from './plans'
 import { addMuscles, muscleSetsFor, musclesOf, plannedSets, MUSCLES } from './muscles'
 import { shiftDate } from './nutrition'
 
@@ -41,9 +42,9 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const remaining = Math.max(0,target-completed.length)
   const resetRegular = Boolean(preference?.week && preference.week < monday && !main.length)
   // Current week counts in full. Earlier work only adjusts exercise priority.
-  const prior = (flex || owner==='connie') ? muscleSetsFor({history,log,owner,ownerOf,from:shiftDate(today,-13),to:monday}) : {}
+  const prior = (owner==='rene' || owner==='connie') ? muscleSetsFor({history,log,owner,ownerOf,from:shiftDate(today,-13),to:monday}) : {}
   const previous = {}
-  if(flex || owner==='connie') for(const [key,rows] of Object.entries(log)){
+  if(owner==='rene' || owner==='connie') for(const [key,rows] of Object.entries(log)){
     if(!key.startsWith(owner+'::') || !Array.isArray(rows))continue
     const recent=rows.filter(r=>r.date>=shiftDate(today,-13)&&r.date<=today&&r.sets?.length)
       .sort((a,b)=>b.date.localeCompare(a.date))[0]
@@ -54,65 +55,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null
   if(c.owner==='connie')return balanceSession(c,basePlan,date)
-  const first = c.completed.length===0
-  const preset = first && c.target===2 ? c.compact?.days[0] : null
-  const pool = [...basePlan.days.flatMap(d=>d.steps.filter(strength)),...(c.compact?.days.flatMap(d=>d.steps.filter(strength))||[])]
-    .filter((s,i,a)=>a.findIndex(x=>x.name===s.name)===i)
-  const selected = []
-  const projected = {...c.actual}
-  if(c.flex) for(const [m,v] of Object.entries(c.prior)) projected[m]=(projected[m]||0)+v*0.25
-  const targets = {}
-  for(const d of basePlan.days) for(const s of d.steps.filter(strength)) addMuscles(targets,musclesOf(s),plannedSets(s))
-  const scale=c.target===1?.5:c.target===2?.8:1
-  const score=s=>{
-    const groups=Object.entries(musclesOf(s))
-    return groups.reduce((n,[m,w])=>n+w*Math.max(0,1-(projected[m]||0)/Math.max(1,(targets[m]||3)*scale)),0)/Math.max(1,groups.reduce((n,[,w])=>n+w,0))
-  }
-  const cap=c.target===3?10:11
-  function add(test) {
-    if(selected.length>=cap)return
-    const s=pool.filter(x=>!selected.includes(x)&&test(x)).sort((a,b)=>score(b)-score(a))[0]
-    if(s){selected.push(s);addMuscles(projected,musclesOf(s),3)}
-  }
-  if(c.flex && first){
-    // Secure a complete session even if no second date fits this week.
-    const options = [...(preset?.steps.filter(strength)||[]), ...pool]
-    const names=['Kniebeugen','Rumänisches Kreuzheben mit Kurzhanteln','Brustdrücken am Boden',
-      'Rudern mit Hanteln','Schulterdrücken','Seitheben','Bizeps-Curls','Trizepsstrecken',
-      'Wrist Curls','Wadenheben stehend','Plank']
-    for(const name of names){
-      const step=options.find(s=>s.name===name) || (name==='Trizepsstrecken' && pool.find(s=>s.name==='Überkopf-Trizepsstrecken'))
-      if(step)selected.push(step)
-    }
-    // Keep compound lifts first, then prioritize less trained areas in each block.
-    for(const [start,end] of [[0,5],[5,10]]){
-      const block=selected.slice(start,end).sort((a,b)=>score(b)-score(a))
-      selected.splice(start,block.length,...block)
-    }
-    addReverseCurls(selected,basePlan)
-    for(const name of ['Reverse Flys','Reverse Crunches']){
-      const step=pool.find(s=>s.name===name)
-      if(step && c.extras?.includes(name))selected.push({...step,optional:true,reps:'3 x 12-15'})
-    }
-  } else if(preset){
-    for(const s of preset.steps.filter(strength).slice(0,cap)) if(!selected.some(x=>x.name===s.name))selected.push(s)
-  } else {
-    for(const m of ['quads','hamstrings','back','chest','shoulders','calves','triceps','biceps','forearms','abs']){
-      add(s=>(musclesOf(s)[m]||0)>=1 && (m!=='hamstrings'||s.type==='lower'))
-    }
-    add(s=>s.type==='core' && (musclesOf(s).obliques||0)>=1)
-    while(selected.length<cap){const n=selected.length;add(()=>true);if(selected.length===n)break}
-  }
-  if(!selected.length)return null
-  const order=s=>s.type==='lower'?0:s.type==='core'?3:Object.keys(musclesOf(s)).length>=3?1:2
-  const steps=[...warmupSteps(),...(c.flex && first ? selected : selected.sort((a,b)=>order(a)-order(b))).map(s=>{
-    const {per}=parseSets(s.reps)
-    const last=c.previous?.[s.name]
-    return {...s,...(last?{lastPerformance:last,detail:s.detail+' · Zuletzt: '+last}:{}),sets:3,reps:'3 x '+per}
-  })]
-  const weeklyFor={...(c.flex?{flex:true}:{}),owner:c.owner,week:c.monday,date,target:c.target,slot:c.completed.length+1}
-  return {id:'weekly-'+c.owner+'-'+c.monday+'-'+(c.flex?'flex':c.target)+'-'+weeklyFor.slot+'-'+date,owner:c.owner,name:'Smart Wochenplan',title:'Adaptives Ganzkörpertraining',accent:'green',equipment:basePlan.equipment,weeklyFor,
-    days:[{title:c.flex?(first?'Flex · Ganzkörper':'Flex · Zusatzeinheit'):'Einheit '+weeklyFor.slot+' / '+c.target,focus:'Ganzkörper · Wochen-Ausgleich',tone:c.flex?'Drei Sätze pro Übung. Lass etwa zwei saubere Wiederholungen in Reserve. Optionale Übungen kannst du überspringen.':'Drei Sätze je Übung. Fokus: '+(c.priorities.join(', ')||'ausgewogener Ganzkörperaufbau')+'. Keine erzwungenen Gewichtssprünge.',steps}]}
+  return dumbbellWeek(c,basePlan,date)
 }
 
 // Project full completion for display only. Each slot is generated by the same

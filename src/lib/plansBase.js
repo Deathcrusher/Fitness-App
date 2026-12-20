@@ -178,10 +178,10 @@ export const builtinPlans = {
     name: 'René',
     title: 'Ganzkörper & Muskelaufbau',
     accent: 'green',
-    equipment: 'Kurzhanteln, Matte, Laufband',
+    equipment: 'Kurzhanteln & Körpergewicht',
     builtin: true,
     // Historical workouts retain their old records; new sessions record this version.
-    version: '2026-12-04-ganzkoerper-4',
+    version: '2026-12-20-kurzhanteln-5',
     days: [
       {
         title: 'Montag',
@@ -209,8 +209,8 @@ export const builtinPlans = {
           ...warmupSteps(),
           step('lower', 'Ausfallschritte', 'Pro Bein kontrolliert arbeiten.', '2-3 x 8 je Bein'),
           step('lower', 'Rumänisches Kreuzheben mit Kurzhanteln', 'Leicht starten: Knie leicht beugen, Po nach hinten schieben, Rücken neutral, Hanteln eng vor den Beinen. Nur so tief, wie du die Position sauber halten kannst.', '2 x 10'),
-          step('upper', 'Einarmiges Rudern', 'Abstützen, Rücken gerade, sauber ziehen.', '2-3 x 10 je Seite'),
-          step('upper', 'Liegestütze mit erhöhten Füßen', 'Füße auf eine stabile, rutschfeste niedrige Erhöhung stellen, Körper gerade. Bei Bedarf normale Liegestütze am Boden ausführen.', '3 x 8-12'),
+          step('upper', 'Einarmiges Rudern', 'Freie Hand am eigenen Oberschenkel abstützen, Rücken gerade, sauber ziehen.', '2-3 x 10 je Seite'),
+          step('upper', 'Liegestütze', 'Hände am Boden, Körper gerade. Bei Bedarf auf den Knien beginnen.', '3 x 8-12'),
           step('upper', 'Kurzhantel-Pullover am Boden', 'Rückenlage, Knie gebeugt, eine Kurzhantel sicher beidhändig über der Brust halten. Ellbogen leicht gebeugt, Arme langsam Richtung Kopf führen, nur im schmerzfreien Bewegungsradius. Rippen unten halten.', '3 x 10-12'),
           step('upper', 'Seitheben', 'Kontrolliert ohne Schwung, Gewicht für saubere Technik wählen.', '3 x 10-15'),
           step('upper', 'Hammer Curls', 'Kontrolliert curlen und langsam senken; beansprucht auch die Unterarme.', '2 x 10'),
@@ -234,7 +234,7 @@ export const builtinPlans = {
           step('upper', 'Reverse Curls', 'Handrücken nach oben, Handgelenke gerade. Für den Einstieg 5 kg je Hand wie beim Armtraining; ohne Schwung.', '2 x 8-12'),
           step('core', 'Plank', 'Spannung halten, ruhig atmen.', '3 x 30-45 Sek'),
           step('core', 'Crunches mit Zusatzgewicht', 'Rückenlage, Knie gebeugt. Eine leichte Kurzhantel vor der Brust halten, Schulterblätter langsam anheben, ausatmen und kontrolliert absenken. Nicht am Nacken ziehen.', '3 x 12-15'),
-          step('cardio', 'Laufband Gehen', '5 Min langsam, danach zügig gehen. Nicht rennen.', '10-15 Min'),
+          step('cardio', 'Marschieren', 'Auf der Stelle gehen, locker beginnen und allmählich zügiger werden.', '10-15 Min'),
           step('recovery', 'Cooldown', 'Kurz dehnen, Wasser trinken und Puls senken.', '5 Min'),
         ],
       },

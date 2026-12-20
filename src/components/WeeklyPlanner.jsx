@@ -15,6 +15,7 @@ function Slot({plan, projected, history, pauseSeconds}) {
   return <details className="weekSlot">
     <summary>
       <span><strong>{plan.weeklyFor.flex && slot===2?'Optional · ':''}Einheit {slot}</strong> · {projected ? 'frühestens ' : ''}{shortDate(date)}
+        {owner==='rene' && <small>{plan.days[0].focus}</small>}
         <small>{work.length} Übungen · {count} Sätze · ca. {estimateMinutes(steps,pauseSeconds,history,owner)} Min.</small>
       </span>
       <ChevronDown size={18}/>
@@ -23,7 +24,7 @@ function Slot({plan, projected, history, pauseSeconds}) {
     <ol>{steps.map((s,i) => <li key={i}>
       {(i===0 || steps[i-1].type==='warmup' && s.type!=='warmup') &&
         <small>{s.type==='warmup'?'Aufwärmen':'Kraft & Core'}</small>}
-      <span>{s.type==='cardio' && <small>Ausdauer</small>}{s.name}{s.optional?' · optional':''}{s.lastPerformance && <small>Zuletzt {s.lastPerformance}</small>}</span><b>{s.reps}</b>
+      <span>{s.type==='cardio' && <small>Ausdauer</small>}{s.name}{s.optional?' · optional':''}{s.restSec && <small> · {s.restSec} s Pause</small>}{s.lastPerformance && <small>Zuletzt {s.lastPerformance}</small>}</span><b>{s.reps}</b>
     </li>)}</ol>
   </details>
 }
@@ -72,12 +73,12 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
             </div>
           </div>}
           {!balance && c.flex && !c.completed.length && <div>
-            <p className="ff3Note">Optional am Schluss · je 3 Sätze, nur wenn du noch sauber trainierst</p>
+            <p className="ff3Note">Übungen tauschen · 30 Sätze bleiben</p>
             {['Reverse Flys','Reverse Crunches'].map(name=><label key={name} style={{display:'flex',alignItems:'center',gap:8,minHeight:44}}>
-              <input type="checkbox" style={{width:20,height:20,appearance:'auto'}} checked={extras.includes(name)} onChange={()=>setExtras(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name])}/>{name}
+              <input type="checkbox" style={{width:20,height:20,appearance:'auto'}} checked={extras.includes(name)} onChange={()=>setExtras(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name])}/>{name} statt {name==='Reverse Crunches'?'Plank':plans[0]?.days[0].steps.find(s=>['Bizeps-Curls','Überkopf-Trizepsstrecken'].includes(s.name))?.name || 'Armübung'}
             </label>)}
           </div>}
-          <p className="ff3Note">Einheit aufklappen für alle Übungen inklusive Aufwärmen.</p>
+          <p className="ff3Note">{balance?'Einheit aufklappen für alle Übungen inklusive Aufwärmen.':'Kurzhanteln & Körpergewicht · 3 Sätze je Übung. Die Vorschau zeigt deine letzten Leistungen und Satzpausen.'}</p>
           {plans.map((p,i)=><Slot key={p.id} plan={p} projected={i>0} history={history} pauseSeconds={pauseSeconds}/>)}
           {!c.flex && plans.length<c.remaining && <p role="status">Ab diesem Datum passen mit einem Erholungstag dazwischen nur {plans.length} von {c.remaining} offenen Einheiten in diese Woche.</p>}
           {plans.length>0 && <button className="ff3HeroButton" onClick={()=>onPrepare(date,extras,cardio)}><span className="ff4Play"><Sparkles size={18}/></span>Einheit {plans[0].weeklyFor.slot} öffnen</button>}

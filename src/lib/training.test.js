@@ -76,3 +76,11 @@ describe('platesFor', () => {
   it('meldet nicht erreichbare Reste', () => expect(platesFor(3, 2, [2.5]).rest).toBe(1))
   it('unter dem Stangengewicht', () => expect(platesFor(1, 2).below).toBe(true))
 })
+
+it('waits for three consistent working sets before increasing dumbbell weight',()=>{
+  const step={type:'upper',restSec:120}
+  const coach=weights=>smartSuggestion({sets:weights.map(w=>({w,r:12}))},[8,12],step)
+  expect(coach([32,32]).kind).toBe('hold')
+  expect(coach([33,32,32]).w).toBe(32)
+  expect(coach([32,32,32]).kind).toBe('up')
+})

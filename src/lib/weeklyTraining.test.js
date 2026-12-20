@@ -75,7 +75,7 @@ describe('flexible week',()=>{
     expect(c.goal).toBe(1)
     const plans=previewWeek(c,basePlan)
     expect(plans.map(p=>p.weeklyFor.date)).toEqual(['2026-12-11','2026-12-13'])
-    expect(work(plans[0])).toHaveLength(12)
+    expect(work(plans[0])).toHaveLength(10)
     const names=work(plans[0]).map(s=>s.name)
     expect(names.slice(names.indexOf('Wrist Curls')-1,names.indexOf('Wrist Curls')+1)).toEqual(['Reverse Curls','Wrist Curls'])
     const plan=plans[0],day=plan.days[0]
@@ -88,7 +88,7 @@ describe('flexible week',()=>{
     expect(refreshFlexPreview(old,{...saved,setsDone:1},c.today,basePlan)).toBe(old)
     expect(work(plans[0]).every(s=>plannedSets(s)===3)).toBe(true)
     const extras=['Reverse Flys','Reverse Crunches']
-    expect(work(previewWeek({...c,extras},basePlan)[0]).slice(12).map(s=>s.name)).toEqual(extras)
+    expect(work(previewWeek({...c,extras},basePlan)[0]).filter(s=>extras.includes(s.name)).map(s=>s.name)).toEqual(extras)
     expect(previewWeek(flex([],'2026-12-12'),basePlan)).toHaveLength(1)
     expect(flex([],'2026-12-14').flex).toBe(false)
   })
@@ -127,5 +127,33 @@ describe('Connie weekly training',()=>{
     expect(plans).toHaveLength(3)
     expect(plans[1].days[0].steps.filter(s=>s.type!=='warmup')).toHaveLength(4)
     expect(plans.every(p=>p.owner==='connie')).toBe(true)
+  })
+})
+
+describe('Kurzhanteltraining zu Hause',()=>{
+  it.each([1,2,3])('plans %i days without equipment or catch-up overload',target=>{
+    const plans=previewWeek(ctx([],monday,target),basePlan)
+    expect(plans).toHaveLength(target)
+    const week=[]
+    for(const plan of plans){
+      const work=plan.days[0].steps.filter(s=>s.type!=='warmup')
+      expect(work.length).toBeLessThanOrEqual(10)
+      expect(new Set(work.map(s=>s.name)).size).toBe(work.length)
+      expect(work.every(s=>plannedSets(s)===3 && [75,120].includes(s.restSec))).toBe(true)
+      expect(work.find(s=>s.name.includes('Rudern')).restSec).toBe(120)
+      expect(work.some(s=>s.type==='lower')).toBe(true)
+      expect(work.some(s=>s.type==='core')).toBe(true)
+      week.push(...work.map(s=>s.name))
+    }
+    expect(week).toEqual(expect.arrayContaining(['Reverse Curls','Wrist Curls','Seitheben','Brustdrücken am Boden']))
+    expect(JSON.stringify([...plans,basePlan])).not.toMatch(/Hometrainer|Laufband|erhöhten Füßen|Hantelbank/)
+  })
+  it('uses the weaker weekly coverage and swaps instead of adding extra sets',()=>{
+    const c=ctx([{owner:'rene',date:monday,programId:'extra',muscles:{chest:6}}])
+    const plan=previewWeek({...c,flex:true,extras:['Reverse Crunches','Reverse Flys']},basePlan)[0]
+    const work=plan.days[0].steps.filter(s=>s.type!=='warmup')
+    expect(work[0].name).toBe('Rudern mit Hanteln')
+    expect(work).toHaveLength(10)
+    expect(work.map(s=>s.name)).toEqual(expect.arrayContaining(['Reverse Flys','Reverse Crunches']))
   })
 })

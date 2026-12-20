@@ -175,7 +175,7 @@ export function workoutTimeParts(steps, pauseSeconds) {
     const [lo,hi]=targetRange(reps)
     const execution=timed||Math.max(30,(lo+hi)/2*4.5)
     sets+=count
-    work+=count*(execution*bilateral+pause)+30
+    work+=count*(execution*bilateral+(step.restSec || pause))+30
   }
   return {fixed,work,sets}
 }
@@ -197,7 +197,8 @@ export function estimateMinutes(steps, pauseSeconds, history=[], owner) {
   if(samples.length>=2 && parts.sets>0) {
     const middle=Math.floor(samples.length/2)
     const pace=samples.length%2?samples[middle]:(samples[middle-1]+samples[middle])/2
-    const adjusted=Math.max(45,pace+(Number(pauseSeconds)||0)-60)
+    const averagePause=steps.some(s=>s.restSec) ? steps.filter(s=>s.restSec).reduce((sum,s)=>sum+s.restSec*parseSets(s.reps).sets,0)/parts.sets : Number(pauseSeconds)||0
+    const adjusted=Math.max(45,pace+averagePause-60)
     seconds=parts.fixed+Math.max(parts.work,parts.sets*adjusted)
   }
   return Math.max(5,Math.round(seconds/60/5)*5)

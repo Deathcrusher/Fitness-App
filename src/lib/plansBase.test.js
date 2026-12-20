@@ -6,7 +6,7 @@ describe('René Ganzkörperplan 2026-11-23', () => {
 
   it('bewahrt die drei Trainingstage und erstellt neue versionierte Trainings', () => {
     expect(rene.builtin).toBe(true)
-    expect(rene.version).toBe('2026-12-04-ganzkoerper-4')
+    expect(rene.version).toBe('2026-12-20-kurzhanteln-5')
     expect(rene.days.map(d => d.title)).toEqual(['Montag','Mittwoch','Freitag'])
   })
 
@@ -24,13 +24,13 @@ describe('René Ganzkörperplan 2026-11-23', () => {
   it('ergänzt die vereinbarten Kurzhantelübungen mit jeweils drei Sätzen', () => {
     const expected = [
       ['Reverse Flys', 'Überkopf-Trizepsstrecken'],
-      ['Liegestütze mit erhöhten Füßen', 'Kurzhantel-Pullover am Boden'],
+      ['Liegestütze', 'Kurzhantel-Pullover am Boden'],
       ['Crunches mit Zusatzgewicht'],
     ]
     expected.forEach((names, i) => names.forEach(name => {
       expect(parseSets(rene.days[i].steps.find(s => s.name === name)?.reps).sets).toBe(3)
     }))
-    expect(rene.days[1].steps.some(s => s.name === 'Liegestütze')).toBe(false)
+    expect(rene.days[1].steps.some(s => s.name === 'Liegestütze mit erhöhten Füßen')).toBe(false)
   })
 
   it('Plank am Montag bleibt 3 Sätze und andere bewährte Grundübungen bleiben', () => {
