@@ -291,7 +291,7 @@ const FIGURE_FOCUS = {
   reverseCurl: 'UNTERARME', squat: 'OBERSCHENKEL', lunge: 'BEINE',
   row: 'RÜCKEN', rowOneArm: 'RÜCKEN', press: 'SCHULTERN',
   curl: 'BIZEPS', hammer: 'ARME', lateral: 'SCHULTERN',
-  floorPress: 'BRUST', pushup: 'BRUST', plank: 'CORE',
+  closePress: 'TRIZEPS', floorPress: 'BRUST', pushup: 'BRUST', plank: 'CORE',
   sidePlank: 'CORE', bridge: 'PO', tricepsOverhead: 'TRIZEPS',
 }
 function figureFocus(moveKey, def) {
@@ -304,7 +304,13 @@ function figureFocus(moveKey, def) {
   return 'BEWEGUNG'
 }
 
-export function FigureFrame({ moveKey, time, showCue = true, label }) {
+const guideFrames={
+  rowOneArm:'78 40 158 160',romanianDeadlift:'85 10 155 190',calfRaise:'91 5 124 195',
+  wristCurl:'72 47 140 153',reverseFly:'65 14 170 186',reverseCurl:'88 14 135 186',
+  tricepsOverhead:'82 -16 140 216',closePress:'40 77 179 133',weightedCrunch:'42 77 183 133',
+  pullover:'14 69 210 141',reverseCrunch:'43 64 161 146',
+}
+export function FigureFrame({ moveKey, time, showCue = true, label, guide=false }) {
   const def = MOVES[moveKey]
   if (!def) return null
   const s = sample(def, time)
@@ -324,7 +330,7 @@ export function FigureFrame({ moveKey, time, showCue = true, label }) {
         <span className="ffMotionEdition"><i /> {def.view === 'front' ? 'Vorderansicht' : 'Seitenansicht'}</span>
         <span className="ffMotionFocus">{figureFocus(moveKey, def)}</span>
       </div>}
-      <svg viewBox={frame} role="img" aria-label={label || `Bewegungsanimation ${moveKey}`}>
+      <svg viewBox={guide&&guideFrames[moveKey]||frame} role="img" aria-label={label || `Bewegungsanimation ${moveKey}`}>
 
         <line x1={14} y1={GROUND + 3} x2={VB_W - 14} y2={GROUND + 3} className="figGround" />
         <ellipse cx={f1(lying ? 150 : j.hip[0])} cy={GROUND + 2} rx={f1(shadowRx)} ry={4} className="figShadow" />

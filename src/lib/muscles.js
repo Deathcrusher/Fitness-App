@@ -43,6 +43,7 @@ const MOVE_MUSCLES = {
   press: { shoulders: 1, triceps: 0.5 },
   lateral: { shoulders: 1 },
   pushup: { chest: 1, triceps: 0.5, shoulders: 0.5, abs: 0.25 },
+  closePress: { triceps: 1, chest: 0.5, shoulders: 0.25 },
   floorPress: { chest: 1, triceps: 0.5, shoulders: 0.25 },
   plank: { abs: 1, obliques: 0.5, shoulders: 0.25, lowerback: 0.25 },
   sidePlank: { obliques: 1, abs: 0.5, shoulders: 0.25 },
@@ -70,7 +71,7 @@ export function musclesOf(step) {
   if (/reverse[ -]?curls?|reverse[ -]?curlen/i.test(name)) return MOVE_MUSCLES.reverseCurl
   if (/wrist[ -]?curls?|handgelenks?curls?|unterarmcurls?/i.test(name)) return MOVE_MUSCLES.wristCurl
   if (/wadenheben|calf[ -]?raise/i.test(name)) return MOVE_MUSCLES.calfRaise
-  if (/rumänische[snm]? kreuzheben|romanian deadlift|\\brdl\\b/i.test(name)) return MOVE_MUSCLES.romanianDeadlift
+  if (/rumänische[snm]? kreuzheben|romanian deadlift|\brdl\b/i.test(name)) return MOVE_MUSCLES.romanianDeadlift
   const key = moveFor(step)
   if (key && MOVE_MUSCLES[key]) return MOVE_MUSCLES[key]
   if (key) return {}

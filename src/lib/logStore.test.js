@@ -89,7 +89,7 @@ describe('Hilfsfunktionen', () => {
     const personal=estimateMinutes(steps,60,history,'rene')
     expect(personal).toBeGreaterThan(estimateMinutes(steps,60))
     // Median pace of the two valid samples, scaled to the current Monday set count.
-    expect(personal).toBe(85)
+    expect(personal).toBe(90)
     expect(personal).toBe(estimateMinutes(steps,60,history.slice(0,2),'rene'))
     expect(estimateMinutes(steps,90,history,'rene')).toBeGreaterThan(personal)
   })

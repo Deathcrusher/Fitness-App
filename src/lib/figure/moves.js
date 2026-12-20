@@ -117,7 +117,7 @@ export const MOVES = {
     view: 'side', work: ['thigh', 'glute'], bell: 'end',
     keys: [
       k(S({ hip: [150, 105], hN: R(4, 51), hF: R(1, 51) }), 1.4, 0.2, 'Po nach hinten · Rücken neutral'),
-      k(S({ hip: [139, 116], lean: 55, head: -12, hN: R(8, 54), hF: R(5, 53) }), 1.6, 0.35, 'Mit der Hüfte aufrichten'),
+      k(S({ hip: [125, 111], lean: 57, head: -10, hN: R(1, 53), hF: R(-2, 53) }), 1.6, 0.35, 'Mit der Hüfte aufrichten'),
     ],
   },
   wallSit: {
@@ -152,11 +152,11 @@ export const MOVES = {
     ],
   },
   rowOneArm: {
-    view: 'side', work: ['torso', 'upper'], bell: 'end', bellHands: 'N', props: { bench: true },
+    view: 'side', work: ['torso', 'upper'], bell: 'end', bellHands: 'N',
     poles: { elbow: [-0.6, -1] },
     keys: [
-      k(S({ hip: [132, 112], lean: 72, head: -4, fN: A(150, Y), fF: A(132, Y), hN: R(1, 52), hF: A(196, 139) }), 1.0, 0.25, 'Ziehen · ausatmen'),
-      k(S({ hip: [132, 112], lean: 72, head: -4, fN: A(150, Y), fF: A(132, Y), hN: R(-20, 20), hF: A(196, 139) }), 1.6, 0.45, 'Absenken · einatmen'),
+      k(S({ hip: [134, 116], lean: 59, head: -8, fN: A(105, Y), fF: A(170, Y), hN: R(1, 52), hF: A(161, 133) }), 1.0, 0.25, 'Am Oberschenkel abstützen · zur Hüfte ziehen'),
+      k(S({ hip: [134, 116], lean: 59, head: -8, fN: A(105, Y), fF: A(170, Y), hN: R(-20, 20), hF: A(161, 133) }), 1.6, 0.45, 'Absenken · einatmen'),
     ],
   },
   curl: {
@@ -190,8 +190,8 @@ export const MOVES = {
   tricepsOverhead: {
     view: 'side', work: ['upper'], bell: 'para', bellHands: 'shared', poles: { elbow: [0.25, -1] },
     keys: [
-      k(S({ hN: R(-15, -7), hF: R(-17, -6) }), 1.2, 0.3, 'Strecken · ausatmen'),
-      k(S({ hN: R(3, -53), hF: R(1, -53) }), 1.7, 0.4, 'Beugen · einatmen'),
+      k(S({ hN: R(-24, -12), hF: R(-26, -11) }), 1.2, 0.3, 'Strecken · ausatmen'),
+      k(S({ hN: R(-5, -53), hF: R(-7, -53) }), 1.7, 0.4, 'Beugen · einatmen'),
     ],
   },
   press: {
@@ -213,6 +213,14 @@ export const MOVES = {
     keys: [
       k(plankBase(PU_TOP), 1.7, 0.3, 'Senken · einatmen'),
       k(plankBase(PU_LOW), 1.1, 0.2, 'Drücken · ausatmen'),
+    ],
+  },
+  closePress: {
+    view:'side', work:['upper','torso'], bell:'para', props:{mat:true},
+    poles:{elbow:[1,1],knee:[0.2,-1]},
+    keys:[
+      k(lying({hip:[134,LIE_Y],hN:R(27,-25),hF:R(25,-26)}),1.2,.35,'Ellbogen eng · Hanteln hochdrücken'),
+      k(lying({hip:[134,LIE_Y],hN:R(4,-53),hF:R(2,-53)}),1.8,.35,'Eng halten · langsam senken'),
     ],
   },
   floorPress: {
@@ -442,10 +450,11 @@ const RULES = [
   [/hammer/i, 'hammer'],
   // Specific movements must precede generic /curl/ rules.
   [/reverse[ -]?curls?/i, 'reverseCurl'],
-  [/wrist[ -]?curls?|handgelenks?curls?/i, 'wristCurl'],
+  [/wrist[ -]?curls?|handgelenks?curls?|unterarmcurls?/i, 'wristCurl'],
   [/wadenheben|calf[ -]?raise/i, 'calfRaise'],
-  [/rumänische[snm]? kreuzheben|romanian deadlift|\\brdl\\b/i, 'romanianDeadlift'],
+  [/rumänische[snm]? kreuzheben|romanian deadlift|\brdl\b/i, 'romanianDeadlift'],
   [/bizeps|curl/i, 'curl'],
+  [/trizeps.*brustdrück|close[ -]grip floor press/i, 'closePress'],
   [/brustdrück|floor press/i, 'floorPress'],
   [/trizeps/i, 'tricepsOverhead'],
   [/schulterdrück|shoulder press/i, 'press'],

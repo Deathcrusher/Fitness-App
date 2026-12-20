@@ -51,9 +51,7 @@ const RENE_MOVEMENT_GUIDES = {
   Ausfallschritte: 'ausfallschritte',
   Rudern: 'rudern',
   'Rudern mit Hanteln': 'rudern',
-  'Einarmiges Rudern': 'einarmiges-rudern',
   'Brustdrücken am Boden': 'brustdruecken',
-  'Trizeps-Brustdrücken am Boden (liegend)': 'brustdruecken',
   Schulterdrücken: 'schulterdruecken',
   'Bizeps-Curls': 'bizeps-curls',
   Liegestütze: 'liegestuetze',
@@ -62,12 +60,15 @@ const RENE_MOVEMENT_GUIDES = {
   'Russian Twists': 'russian-twists',
 }
 
+// The photographed row uses a bench. The close press needs a different grip.
 export function imageFor(step, person) {
+  if (['Einarmiges Rudern','Trizeps-Brustdrücken am Boden (liegend)'].includes(step.name)) return null
   if (person === 'connie') {
     const slug = CONNIE_EXERCISE_IMAGES[step?.name]
     if (slug) return `${CONNIE_IMAGE_PREFIX}${slug}-v3.webp?v=3`
   }
-  return baseImageFor(step, person)
+  const image = baseImageFor(step, person)
+  return image?.startsWith('/assets/exercises/') ? image : null
 }
 
 export function imageFocusFor(step, person) {
