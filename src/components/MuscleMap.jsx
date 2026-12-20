@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { insights, readSoreness, statuses, exercises } from '../lib/muscleInsights'
 import MuscleVolume from './MuscleVolume'
 import { shiftDate } from '../lib/nutrition'
 import { MUSCLES, heatLevel, muscleSetsFor } from '../lib/muscles'
@@ -63,25 +64,32 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
   }
   const r = RANGES[range]
 
-  const sets = useMemo(() => {
-    const to = new Date()
-    to.setDate(to.getDate() + 1)
-    const from = new Date()
-    from.setDate(from.getDate() - r.days + 1)
-    return muscleSetsFor({ history, log, owner, ownerOf, from: dateKey(from), to: dateKey(to) })
-  }, [history, log, owner, ownerOf, r.days])
-
+  const [offset, rewind]=useState(0)
+  const [recovery,showRecovery]=useState(false)
+  const today=dateKey()
+  const end=shiftDate(today,-offset*7)
+  const fromKey=shiftDate(end,1-r.days)
+  const [feedback,report]=useState(()=>({owner,date:today,groups:readSoreness(owner,today)}))
+  const sore=useMemo(()=>offset||feedback.date!==today||feedback.owner!==owner?{}:feedback.groups,[feedback,today,owner,offset])
+  const [offline,storageError]=useState(false)
+  function toggleSore(){
+    const groups={...sore,[selected]:!sore[selected]}
+    report({date:today,owner,groups})
+    try{localStorage.setItem('muscle-feedback-'+owner,JSON.stringify({date:today,groups}));storageError(false)}
+    catch{storageError(true)}
+  }
+  const sets=useMemo(()=>muscleSetsFor({history,log,owner,ownerOf,from:fromKey,to:shiftDate(end,1)}),[history,log,owner,ownerOf,fromKey,end])
+  const stats=useMemo(()=>insights({history,log,owner,ownerOf,from:fromKey,end,sore}),[history,log,owner,ownerOf,fromKey,end,sore])
+  const detail=stats[selected]
+  const short=d=>d.slice(5).split('-').reverse().join('.')+'.'
   const perWeek = (m) => (sets[m] || 0) / r.weeks
-  const levelOf = (m) => heatLevel(perWeek(m))
+  const levelOf = (m) => recovery?stats[m].level:heatLevel(perWeek(m))
   const rows = Object.keys(MUSCLES).map((m) => ({ m, v: perWeek(m) })).sort((a, b) => b.v - a.v)
   const any = rows.some((x) => x.v > 0)
 
   const max = Math.max(10, ...rows.map((x) => x.v))
   const sel = selected && { name: MUSCLES[selected], v: perWeek(selected) }
-  const fromDate = new Date()
-  fromDate.setDate(fromDate.getDate() - r.days + 1)
-  const fromKey = dateKey(fromDate)
-  const currentSessions = history.filter(entry => entry.date >= fromKey && entry.date <= dateKey(new Date()) && ownerOf(entry) === owner)
+  const currentSessions = history.filter(entry => entry.date >= fromKey && entry.date <= end && ownerOf(entry) === owner)
   const previous = useMemo(() => muscleSetsFor({
     history, log, owner, ownerOf, from: shiftDate(fromKey,-r.days), to: fromKey
   }), [history, log, owner, ownerOf, fromKey, r.days])
@@ -94,7 +102,7 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
       <div className="chartHead">
         <div>
           <h3>Muskel-Heatmap</h3>
-          <p>{ownerName} · {range === 'week' ? 'Sätze der letzten 7 Tage' : 'Ø Sätze pro Woche (4 Wochen)'}</p>
+          <p>{ownerName} · {range === 'week' ? 'Sätze in 7 Tagen' : 'Ø Sätze pro Woche (4 Wochen)'}</p>
         </div>
       </div>
       <div className="segmented small" role="tablist" aria-label="Zeitraum">
@@ -103,6 +111,11 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
         ))}
       </div>
 
+      <div className="atlasModes" role="group" aria-label="Farbskala">
+        {['Belastung','Regeneration'].map((v,i)=><button key={v} aria-pressed={recovery===!!i} onClick={()=>showRecovery(!!i)}>{v}</button>)}
+      </div>
+      {recovery&&<details className="atlasNote"><summary>Schätzung zum {short(end)} · Wie funktioniert das?</summary>
+       Heute belastet, danach 2 Kalendertage ab Training als Richtwert. Ab 6 gewichteten Sätzen am letzten Trainingstag und bei einem als hart markierten Satz kommt jeweils ein Tag dazu. Ab 7 Tagen gilt die Belastung als länger her. Muskelkater hat Vorrang. Das ist keine Messung deiner Trainingsbereitschaft.</details>}
       {partialSessions.length > 0 && (
         <p className="mmPartialNote">Hinweis: {partialSessions.length === 1 ? 'Ein nachgetragenes Training ist' : `${partialSessions.length} nachgetragene Trainings sind`} nur teilweise dokumentiert. Die Heatmap zählt nur eindeutig erfasste Sätze und kann die tatsächliche Belastung deshalb unterschätzen.</p>
       )}
@@ -113,7 +126,7 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
         {['2D','3D'].map(v=><button key={v} type="button" aria-pressed={mode===v} className={mode===v?'active':''} onClick={()=>choose(v)}>{v}</button>)}
       </div>
       {failed&&<p role="status">3D ist gerade nicht verfügbar. Du siehst die 2D-Ansicht.</p>}
-      {mode==='3D'?<MuscleVolume focus={focus} value={setLabel} levelOf={levelOf} selected={selected} onSelect={setSelected} onFail={()=>{choose('2D');setFailed(true)}}/>:
+      {mode==='3D'?<MuscleVolume focus={focus} value={recovery&&detail?statuses[detail.level]:setLabel} levelOf={levelOf} selected={selected} onSelect={setSelected} onFail={()=>{choose('2D');setFailed(true)}}/>:
       <div className="muscleFigures">
         <figure>
           <svg viewBox="0 0 120 252" role="group" aria-label="Vorderseite"><Body side="front" levelOf={levelOf} selected={selected} onSelect={setSelected} /></svg>
@@ -125,32 +138,59 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
         </figure>
       </div>}
 
-      <div className="heatScale" aria-label="Gewichtete Sätze pro Woche">
-        {['0','< 3','3–<6','6–<10','10+'].map((label,i)=><span key={label}><i className={'hl'+i}/>{label}</span>)}
+      <div className="atlasTime">
+       <div><b>{short(fromKey)} – {short(end)}{end.slice(0,4)}</b><button disabled={!offset} onClick={()=>rewind(0)}>{offset?'Zu heute':'Heute'}</button></div>
+       <input aria-label="Zeitreise" aria-valuetext={offset?'Vor '+offset+' Wochen':'Heute'} type="range" min="0" max="12" value={12-offset} onChange={e=>rewind(12-Number(e.target.value))}/>
       </div>
-      <div className="muscleReadout" aria-live="polite">
+      <div className="heatScale" aria-label={recovery?'Geschätzte Regeneration':'Gewichtete Sätze pro Woche'}>
+        {(recovery?['Unklar','≥ 7 Tage','Erholt*','Erholt sich','Frisch']:['0','< 3','3–<6','6–<10','10+']).map((label,i)=><span key={label}><i className={'hl'+i}/>{label}</span>)}
+      </div>
+      {recovery&&<small className="atlasHint">* Geschätzt · Stand am {short(end)}</small>}
+      <div className="muscleReadout"  aria-live="polite">
         {sel ? <><strong>{sel.name} · {setLabel}</strong>
           <small>{Object.keys(previous).length ? (change>0?'+':'')+fmtNum(change)+' gegenüber den vorigen '+(range==='week'?'7 Tagen':'4 Wochen') : 'Keine Vergleichsdaten'}</small></>
           : <><strong>{rows.filter(x=>x.v>0).length} von {rows.length} Muskelgruppen</strong><small>Muskel für Details auswählen</small></>}
       </div>
+      {detail&&<section className="atlasDetail">
+        <b><i className={'hl'+detail.level}/>{statuses[detail.level]} · Schätzung</b>
+        <span>Zuletzt belastet <strong>{detail.date?detail.date.split('-').reverse().join('.'):'Unbekannt'}</strong></span>
+        {detail.kg>0&&<span>Anteiliges Volumen <strong>{fmtNum(detail.kg)} kg</strong></span>}
+        {detail.kg>0&&<small>Gewicht × Wiederholungen im Zeitraum, anteilig aus zugeordneten Satzlogs.</small>}
+        <span>Übung für daheim <strong>{exercises[selected]}</strong></span>
+        {!offset&&<button aria-pressed={!!sore[selected]} onClick={toggleSore}>{sore[selected]?'✓ Muskelkater heute · entfernen':'+ Muskelkater heute melden'}</button>}
+        {!offset&&<small>{offline?'Speichern fehlgeschlagen. Nur hier sichtbar.':'Gilt heute auf diesem Gerät für die Schätzung und neue adaptive Wochenpläne.'}</small>}
+      </section>}
       </div>
-      {any || mode==='3D' ? (
+      {any || recovery || mode==='3D' ? (
         <div>
           <ul className="muscleList">
             {rows.map(({ m, v }) => (
               <li key={m} className={selected === m ? 'sel' : ''}>
                 <button aria-pressed={selected===m} onClick={() => {setSelected(m);if(mode==="3D")focusOn({muscle:m})}}>
                   <span>{MUSCLES[m]}</span>
-                  <i className="muscleBar"><b className={`hl${heatLevel(v)}`} style={{ minWidth:0, width: `${Math.min(100, (v / max) * 100)}%` }} /></i>
+                  <i className="muscleBar"><b className={`hl${levelOf(m)}`} style={{ minWidth:0, width: recovery?'100%':`${Math.min(100, (v / max) * 100)}%` }} /></i>
                   <strong className="num">{fmtNum(v)}</strong>
                 </button>
               </li>
             ))}
           </ul>
-          <p className="chartNote">Sätze zählen für Hauptmuskeln voll und für mitarbeitende Muskeln anteilig. Die Farbe zeigt die Sätze pro Woche.</p>
+          {recovery&&<p className="chartNote">Farbe = geschätzte Erholung · Zahl = Sätze pro Woche</p>}
+          <p className="chartNote">Sätze zählen für Hauptmuskeln voll und für mitarbeitende Muskeln anteilig.</p>
         </div>
       ) : <p className="chartNote">Noch keine Muskelsätze erfasst. Nach dem ersten Krafttraining siehst du hier deine Verteilung.</p>}
       </div>
+      {any&&<section className="atlasBalance">
+       <h4>Muskelbalance</h4>
+       <small>Gewichtete Sätze pro Woche · Gleiche Werte sind kein Trainingsziel.</small>
+       {[['chest','back'],['biceps','triceps'],['quads','hamstrings'],['Oberkörper','Unterkörper']].map(([a,b],i)=>{
+         const sum=keys=>keys.reduce((n,k)=>n+perWeek(k),0)
+         const x=i===3?sum(['chest','back','shoulders','biceps','triceps','forearms']):perWeek(a)
+         const y=i===3?sum(['quads','hamstrings','glutes','calves']):perWeek(b)
+         return <div key={a}><span>{MUSCLES[a]||a} <b>{fmtNum(x)}</b></span><span><b>{fmtNum(y)}</b> {MUSCLES[b]||b}</span>
+          <div>{x+y>0&&<><i style={{flex:x}}/><i style={{flex:y}}/></>}</div></div>
+       })}
+       {rows.some(x=>!x.v)&&<p>Ohne erfasste Sätze im Zeitraum · {rows.filter(x=>!x.v).map(x=>MUSCLES[x.m]).join(', ')}</p>}
+      </section>}
     </article>
   )
 }

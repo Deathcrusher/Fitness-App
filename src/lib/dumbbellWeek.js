@@ -33,7 +33,13 @@ const cues = {
 
 export function dumbbellWeek(c,base,date) {
   const slot = c.completed.length + 1
-  const load = m => (c.actual[m] || 0) + (c.prior?.[m] || 0)*0.25
+  // Affect existing choices only. Never increase training volume or carry daily feedback forward.
+  const load = m => {
+    const feedback=date===c.feedbackDay && c.sore?.[m]
+    const recent=c.recent?.[m]
+    const recovering=recent?.date && (Date.parse(date)-Date.parse(recent.date))/86400000<recent.days
+    return (c.actual[m] || 0) + (c.prior?.[m] || 0)*0.25 + (feedback?12:recovering?2:0)
+  }
   const backFirst = load('back') < load('chest')
   const pair = pulling => backFirst ? [pulling,press] : [press,pulling]
   const legs = load('hamstrings') < load('quads') ? [hinge,squat] : [squat,hinge]

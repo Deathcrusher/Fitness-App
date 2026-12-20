@@ -628,3 +628,29 @@ html[data-theme="dark"] .ffDragGhost{background:#2b382f;color:#f4faf4;border-col
 .volumePick i{background:var(--tone);width:10px;height:10px;border-radius:50%}
 .volumeStage small{color:#a5bbc4}
 @media(prefers-reduced-motion:no-preference){.volumeScene canvas{transition:height .25s ease,top .25s ease}}
+
+.atlasModes,.atlasDetail button,.atlasTime button{background:var(--atlas);border-radius:12px}
+.atlasModes{display:flex;padding:4px;margin:12px auto;max-width:380px}
+.atlasModes button,.atlasTime button,.atlasDetail button{border:0;font:inherit;font-weight:650;font-size:13px;color:inherit;min-height:40px;cursor:pointer}
+.atlasModes button{background:none;flex:1;border-radius:9px}
+.atlasModes button[aria-pressed=true],.atlasDetail button[aria-pressed=true]{background:#153a38;color:#dcfff5}
+.atlasNote,.atlasHint,.atlasDetail small,.atlasBalance small,.atlasBalance p{font-size:12px;color:var(--muted);line-height:1.5}
+.atlasNote{margin:0 auto 14px;max-width:520px}
+.atlasNote summary{cursor:pointer;text-align:center}
+.atlasTime{margin:6px auto 12px;max-width:340px;font-size:13px}
+.atlasTime>div,.atlasDetail span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.atlasTime button{color:var(--accent-strong);padding:0 6px}
+.atlasTime input{display:block;width:100%;margin:0;accent-color:#148675;height:26px;cursor:pointer}
+.atlasHint{display:block;text-align:center;margin-top:6px}
+.atlasDetail,.atlasBalance{background:var(--card,#fff);border-radius:14px;padding:14px;display:grid;gap:12px;font-size:13px;margin-top:12px}
+.atlasDetail strong{text-align:right;max-width:60%}
+.atlasDetail i{display:inline-block;width:10px;height:10px;background:var(--tone);border-radius:50%;margin-right:7px}
+.atlasBalance{background:var(--atlas);margin-top:20px;gap:14px}
+.atlasBalance h4,.atlasBalance p{margin:0}
+.atlasBalance>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.atlasBalance span:nth-child(2){text-align:right}
+.atlasBalance>div>div{display:flex;grid-column:1/-1;gap:2px;height:7px;border-radius:9px;overflow:hidden;background:#899caa20}
+.atlasBalance i{background:#159a87}
+.atlasBalance i+i{background:#6481bd}
+.muscleAtlas .heatScale span{min-width:0;overflow-wrap:anywhere}
+.volumeStage .volumeScene canvas{transform:translateX(-50%) scale(var(--magnify,1));transform-origin:var(--pivot,50% 50%)}

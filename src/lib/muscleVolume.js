@@ -52,6 +52,11 @@ for(let n=0;n<3;n++){
  const y=65+n*6
  add('obliques',[[y,20-n,7,1,1],[y+4,17-n,9,3.8,3],[y+10,12-n,10,1,1]])
 }
+// Superficial contours of the posterior deltoid, outer thigh and forearm.
+add('shoulders',[[41,26,-3,1,1],[47,30,-6,6,5],[54,32,-7,6,5],[64,35,-6,1,1]])
+add('quads',[[119,18,4,1,1],[132,20,6,4,5],[147,20,7,4.6,5],[159,18,7,3,3],[170,16,6,.5,1]])
+add('forearms',[[84,38,-3,1,1],[93,41,-5,4,3],[105,47,-2,3,2],[117,51,1,1,1]])
+add('biceps',[[58,31,7,1,1],[68,33,8,3,3],[76,36,7,2,2],[83,38,4,1,1]])
 export const width=304, height=512
 function sample(sections,y){
   const i=sections.findIndex(s=>s[0]>y)
@@ -88,6 +93,25 @@ export function createVolume(scale=1){
         }
       }
     })
+    // Soft halo projected outward only from the visible selected silhouette.
+    if(selected&&scale===2){
+      const size=8*scale
+      for(let i=0;i<depth.length;i++){
+        if(!ids[i]||shapes[ids[i]-1].group!==selected)continue
+        if(ids[i-1]&&ids[i+1]&&ids[i-width]&&ids[i+width])continue
+        for(let dy=-size;dy<=size;dy++)for(let dx=-size;dx<=size;dx++){
+          const j=i+dy*width+dx
+          if(ids[j]||j<0||j>=depth.length)continue
+          const alpha=95*(1-(dx*dx+dy*dy)/(size*size))
+          if(alpha>pixels[j*4+3]){
+            pixels[j*4]=166
+            pixels[j*4+1]=246
+            pixels[j*4+2]=239
+            pixels[j*4+3]=alpha
+          }
+        }
+      }
+    }
     for(let i=0;i<depth.length;i++){
       if(!ids[i])continue
       const group=shapes[ids[i]-1].group
@@ -105,11 +129,17 @@ export function createVolume(scale=1){
       const fold=Math.max(0,depth[i-r]+depth[i+r]-2*z,depth[i-r*width]+depth[i+r*width]-2*z)
       const edge=ids[i]!==ids[i+1]||ids[i]!==ids[i+width]
       const shade=(.42+.64*key)*(1-Math.min(.38,fold/(18*scale)))*(edge?.86:1)
+      // Orient subtle fascicle lines in model space so they turn with the surface.
+      const x=Math.abs(((i%width-width/2)*c-z*s)/factor)
+      const y=Math.floor(i/width)/factor
+      const strand=group==='chest'?(y-51)*(1+.032*x):group==='back'?x+y*.52:
+        group==='forearms'||group==='biceps'||group==='triceps'?x-y*.38:x+Math.sin(y*.13)*.75
+      const texture=scale===2&&group?.length?Math.sin(strand*3.6)*Math.sin(strand*.33)*(active?8:4):0
       const dim=selected&&!active
       for(let k=0;k<3;k++){
         const pigment=dim?(.24*color[k]+[47,60,67][k]):color[k]
         const gloss=spec*(dim?14:35)+rim*(55+25*k)
-        pixels[i*4+k]=active&&edge?252:pigment*shade+gloss+(active?25:0)
+        pixels[i*4+k]=active&&edge?252:pigment*shade+gloss+texture+(active?25:0)
       }
       pixels[i*4+3]=255
     }

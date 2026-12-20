@@ -1,3 +1,4 @@
+import { insights, readSoreness } from './muscleInsights'
 import { dumbbellWeek } from './dumbbellWeek'
 import { warmupSteps } from './plans'
 import { addMuscles, muscleSetsFor, musclesOf, plannedSets, MUSCLES } from './muscles'
@@ -50,7 +51,9 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
       .sort((a,b)=>b.date.localeCompare(a.date))[0]
     if(recent)previous[key.slice(owner.length+2)]=recent.sets.filter(Boolean).map(s=>s.w>0?s.w+' kg × '+s.r:s.r).join(' · ')
   }
-  return {flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
+  const sore=owner==='rene'&&enabled?readSoreness(owner,today):{}
+  const recent=owner==='rene'&&enabled?insights({history:history.filter(e=>e.date>=shiftDate(today,-3)),log,owner,ownerOf,from:today,end:today}):{}
+  return {recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null
