@@ -600,3 +600,12 @@ html[data-theme="dark"] .ffDragGhost{background:#2b382f;color:#f4faf4;border-col
 .weekSlot li:last-child {border:none}
 .weekSlot li small {grid-column:1/-1;color:var(--accent-strong);font-size:12px;font-weight:700;padding-top:5px}
 .weekSlot li b {font-weight:550;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+
+.muscleAtlas .volumeSwitch{max-width:180px;margin:0 auto 14px}
+.muscleAtlas .volumeSwitch button{min-height:40px}
+.volumeStage{text-align:center;margin:0 auto 15px}
+.volumeStage canvas{display:block;width:min(100%,238px);height:auto;margin:0 auto;touch-action:pan-y;cursor:grab;user-select:none;background:radial-gradient(ellipse 29% 1.8% at 50% 97%,#59776f30,transparent)}
+.volumeStage canvas:active{cursor:grabbing}
+.volumeTools{display:flex;justify-content:center;gap:4px;margin:6px auto}
+.volumeTools button{display:grid;place-items:center;min-height:44px;min-width:42px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.volumeStage small{color:var(--muted);font-size:12px}
