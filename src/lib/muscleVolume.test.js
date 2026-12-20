@@ -23,3 +23,11 @@ it('resolves all muscle groups, front and rear occlusion and rotation',()=>{
  draw(0,'chest')
  expect(frame[(112*width+174)*4]).toBeGreaterThan(before[(112*width+174)*4])
 })
+
+it('keeps muscle picking aligned at double resolution',()=>{
+ const model=createVolume(2),frame=new Uint8ClampedArray(width*height*16)
+ for(const [angle,key] of [[0,'chest'],[Math.PI,'back']]){
+  model.draw(angle,frame,{base:[120,150,180]})
+  expect(model.hit(348,224)).toBe(key)
+ }
+})
