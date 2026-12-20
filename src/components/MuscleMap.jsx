@@ -51,6 +51,7 @@ function Body({ side, levelOf, selected, onSelect }) {
 
 export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
   const [range, setRange] = useState('week')
+  const [focus,focusOn]=useState(null)
   const [selected, setSelected] = useState(null)
   const preference='muscle-view-'+owner
   const [mode,setMode]=useState(()=>{try{return localStorage.getItem(preference)==='3D'?'3D':'2D'}catch{return '2D'}})
@@ -84,6 +85,7 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
   const previous = useMemo(() => muscleSetsFor({
     history, log, owner, ownerOf, from: shiftDate(fromKey,-r.days), to: fromKey
   }), [history, log, owner, ownerOf, fromKey, r.days])
+  const setLabel = sel && `${fmtNum(sel.v)} ${fmtNum(sel.v)==='1'?'Satz':'Sätze'}${range==='week'?'':'/Woche'}`
   const change = sel && (sel.v - (previous[selected] || 0) / r.weeks)
   const partialSessions = currentSessions.filter(entry => entry.partial)
 
@@ -111,7 +113,7 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
         {['2D','3D'].map(v=><button key={v} type="button" aria-pressed={mode===v} className={mode===v?'active':''} onClick={()=>choose(v)}>{v}</button>)}
       </div>
       {failed&&<p role="status">3D ist gerade nicht verfügbar. Du siehst die 2D-Ansicht.</p>}
-      {mode==='3D'?<MuscleVolume levelOf={levelOf} selected={selected} onSelect={setSelected} onFail={()=>{choose('2D');setFailed(true)}}/>:
+      {mode==='3D'?<MuscleVolume focus={focus} value={setLabel} levelOf={levelOf} selected={selected} onSelect={setSelected} onFail={()=>{choose('2D');setFailed(true)}}/>:
       <div className="muscleFigures">
         <figure>
           <svg viewBox="0 0 120 252" role="group" aria-label="Vorderseite"><Body side="front" levelOf={levelOf} selected={selected} onSelect={setSelected} /></svg>
@@ -127,7 +129,7 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
         {['0','< 3','3–<6','6–<10','10+'].map((label,i)=><span key={label}><i className={'hl'+i}/>{label}</span>)}
       </div>
       <div className="muscleReadout" aria-live="polite">
-        {sel ? <><strong>{sel.name} · {fmtNum(sel.v)} {range === 'week' ? 'Sätze' : 'Sätze/Woche'}</strong>
+        {sel ? <><strong>{sel.name} · {setLabel}</strong>
           <small>{Object.keys(previous).length ? (change>0?'+':'')+fmtNum(change)+' gegenüber den vorigen '+(range==='week'?'7 Tagen':'4 Wochen') : 'Keine Vergleichsdaten'}</small></>
           : <><strong>{rows.filter(x=>x.v>0).length} von {rows.length} Muskelgruppen</strong><small>Muskel für Details auswählen</small></>}
       </div>
@@ -137,7 +139,7 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
           <ul className="muscleList">
             {rows.map(({ m, v }) => (
               <li key={m} className={selected === m ? 'sel' : ''}>
-                <button aria-pressed={selected===m} onClick={() => setSelected(m)}>
+                <button aria-pressed={selected===m} onClick={() => {setSelected(m);if(mode==="3D")focusOn({muscle:m})}}>
                   <span>{MUSCLES[m]}</span>
                   <i className="muscleBar"><b className={`hl${heatLevel(v)}`} style={{ minWidth:0, width: `${Math.min(100, (v / max) * 100)}%` }} /></i>
                   <strong className="num">{fmtNum(v)}</strong>
