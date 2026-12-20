@@ -24,7 +24,7 @@ const strengthVideos = {
   declinePushup: {"id": "VCfB2oUZzAA", "author": "Leap Fitness", "title": "Liegestütze mit erhöhten Füßen"},
   pullover: {"id": "qALakTR1nRI", "author": "Onnit Academy", "title": "Kurzhantel-Pullover am Boden"},
   closePress: {"id": "Cv9eqXzvRPk", "author": "GIFTED HQ", "title": "Enges Kurzhanteldrücken am Boden"},
-  weightedCrunch: {"id": "_nzyLUvtgvs", "author": "YouTube", "title": "Crunch mit Kurzhantel"},
+  weightedCrunch: {"id": "_nzyLUvtgvs", "author": "Whats Up Dude", "title": "Crunch mit Kurzhantel"},
   walk: {"id": "4FOkSNhcncg", "author": "Margaret Martin", "title": "Gehen am Laufband"},
   stretch: {"id": "cSLU3msDWxQ", "author": "Chloe Ting", "title": "Dehnen zum Ausklang"},
   crunch: {"id": "wrZaAT_IvV4", "author": "Bodybuilding.com", "title": "Crunch"},
@@ -49,10 +49,10 @@ const strengthVideos = {
     "note": "Po nach hinten führen, Rücken neutral und Hanteln nah an den Beinen."
   },
   "rowOneArm": {
-    "id": "dFzUjzfih7k",
-    "author": "2 Minute Tutorial",
-    "title": "Single Arm Dumbbell Row",
-    "note": "Stabil abstützen, Ellbogen zur Hüfte ziehen und nicht mit dem Oberkörper drehen."
+    "id": "Pw3glZCQMGM",
+    "author": "Criticalbench",
+    "title": "Einarmiges Rudern ohne Bank",
+    "note": "Freie Hand am vorderen Oberschenkel abstützen, Ellbogen zur Hüfte ziehen und nicht mit dem Oberkörper drehen."
   },
   "row": {
     "id": "KIdzT7ZJT0o",

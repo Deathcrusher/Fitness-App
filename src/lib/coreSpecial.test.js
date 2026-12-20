@@ -18,8 +18,8 @@ describe('Bauch Spezial',()=>{
  })
  it('counts the Wednesday reverse crunches and Friday weighted crunches',()=>{
   const days=builtinPlans.rene.days
-  expect(days[1].steps.at(-1)).toMatchObject({name:'Reverse Crunches',reps:'2 x 10-15'})
-  expect(days.flatMap(d=>d.steps).filter(s=>s.type==='core').reduce((n,s)=>n+parseSets(s.reps).sets,0)).toBe(13)
+  expect(days[1].steps.at(-1)).toMatchObject({name:'Reverse Crunches',reps:'3 x 10-15'})
+  expect(days.flatMap(d=>d.steps).filter(s=>s.type==='core').reduce((n,s)=>n+parseSets(s.reps).sets,0)).toBe(15)
   expect(builtinPlans.connie.days.flatMap(d=>d.steps).some(s=>s.name==='Reverse Crunches')).toBe(false)
   expect(exerciseVideoFor(days[1].steps.at(-1))?.id).toBe('wkP2kvSGIrI')
  })

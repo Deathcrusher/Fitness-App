@@ -17,7 +17,8 @@ function Thumb({ step, imagePerson }) {
     const t = (def.keys[0].hold || 0) + def.keys[0].dur
     return <span className="ovThumb"><FigureFrame moveKey={key} time={t} showCue={false} label="" /></span>
   }
-  return <span className="ovThumb"><img src={imageFor(step, imagePerson)} alt="" loading="lazy" decoding="async" /></span>
+  const src=imageFor(step,imagePerson)
+  return <span className="ovThumb">{src?<img src={src} alt="" loading="lazy" decoding="async"/>:<Play size={18}/>}</span>
 }
 
 function daysAgo(dateStr) {

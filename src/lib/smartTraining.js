@@ -56,7 +56,7 @@ export function smartBudget(context, basePlan, mode) {
   // exercise count and intensity rather than silently cutting individual sets.
   const threeSets=context.owner==='rene'
   const rawTarget=Math.max(1,Math.round(normal*factor))
-  const target=threeSets ? 3*Math.max(1,mode==='time'&&!long?Math.ceil(normal/3)+1:Math.round(rawTarget/3)) : rawTarget
+  const target=threeSets ? 3*Math.max(1,Math.floor(normal*factor/3)) : rawTarget
   return { normal, target, scale, short, threeSets }
 }
 

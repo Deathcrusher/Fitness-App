@@ -40,6 +40,7 @@ import {
   parseSets,
 } from './lib/plans'
 import VideoPlayer from './components/VideoPlayer'
+import { ExercisePreview } from './components/SessionMedia'
 import { animationFor } from './components/ExerciseFigure'
 import SetLogger from './components/SetLogger'
 import ExerciseSheet from './components/ExerciseSheet'
@@ -238,7 +239,7 @@ export default function App() {
   const meta = TYPE_META[currentStep.type]
   const TypeIcon = meta.icon
 
-  const imagePerson = plan.builtin ? person : plan.weeklyFor?.owner === 'rene' ? 'rene' : 'custom'
+  const imagePerson = currentOwner
   const currentImage = imageFor(currentStep, imagePerson)
   const currentImageFocus = imageFocusFor(currentStep, imagePerson)
   const currentGuide = movementGuideFor(currentStep, imagePerson)
@@ -1041,6 +1042,7 @@ export default function App() {
                     stepKey={`${programId}-${dayIndex}-${stepIndex}`}
                     imageMode={imageMode}
                     onImageMode={setImageMode}
+                    person={imagePerson}
                     image={currentImage}
                     imageFocus={currentImageFocus}
                     guide={currentGuide}
@@ -1196,7 +1198,7 @@ export default function App() {
                   {nextUp && (
                     <div className="upNext">
                       {nextUp.step ? (
-                        <img src={imageFor(nextUp.step, imagePerson)} alt="" loading="lazy" decoding="async" />
+                        <ExercisePreview step={nextUp.step} image={imageFor(nextUp.step, imagePerson)} person={imagePerson}/>
                       ) : (
                         <span className="upNextIcon"><Trophy size={20} /></span>
                       )}

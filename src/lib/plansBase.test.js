@@ -14,11 +14,11 @@ describe('René Ganzkörperplan 2026-11-23', () => {
     const monday = rene.days[0].steps
     const wednesday = rene.days[1].steps
     const friday = rene.days[2].steps
-    expect(monday.find(s => s.name === 'Wrist Curls')?.reps).toBe('2 x 12-15')
-    expect(friday.find(s => s.name === 'Reverse Curls')?.reps).toBe('2 x 8-12')
-    expect(monday.find(s => s.name === 'Wadenheben stehend')?.reps).toBe('2 x 15-20')
-    expect(friday.find(s => s.name === 'Wadenheben stehend')?.reps).toBe('2 x 15-20')
-    expect(wednesday.find(s => s.name === 'Rumänisches Kreuzheben mit Kurzhanteln')?.reps).toBe('2 x 10')
+    expect(monday.find(s => s.name === 'Wrist Curls')?.reps).toBe('3 x 12-15')
+    expect(friday.find(s => s.name === 'Reverse Curls')?.reps).toBe('3 x 8-12')
+    expect(monday.find(s => s.name === 'Wadenheben stehend')?.reps).toBe('3 x 15-20')
+    expect(friday.find(s => s.name === 'Wadenheben stehend')?.reps).toBe('3 x 15-20')
+    expect(wednesday.find(s => s.name === 'Rumänisches Kreuzheben mit Kurzhanteln')?.reps).toBe('3 x 10')
   })
 
   it('ergänzt die vereinbarten Kurzhantelübungen mit jeweils drei Sätzen', () => {

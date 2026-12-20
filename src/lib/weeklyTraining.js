@@ -1,4 +1,5 @@
 import { insights, readSoreness } from './muscleInsights'
+import { entriesFor } from './logStore'
 import { dumbbellWeek } from './dumbbellWeek'
 import { warmupSteps } from './plans'
 import { addMuscles, muscleSetsFor, musclesOf, plannedSets, MUSCLES } from './muscles'
@@ -47,9 +48,13 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const previous = {}
   if(owner==='rene' || owner==='connie') for(const [key,rows] of Object.entries(log)){
     if(!key.startsWith(owner+'::') || !Array.isArray(rows))continue
-    const recent=rows.filter(r=>r.date>=shiftDate(today,-13)&&r.date<=today&&r.sets?.length)
-      .sort((a,b)=>b.date.localeCompare(a.date))[0]
+    const recent=entriesFor(log,owner,key.slice(owner.length+2)).filter(r=>r.date>=shiftDate(today,-13)&&r.date<=today&&r.sets?.length)
+      .sort((a,b)=>b.date.localeCompare(a.date)||(b.at||"").localeCompare(a.at||""))[0]
     if(recent)previous[key.slice(owner.length+2)]=recent.sets.filter(Boolean).map(s=>s.w>0?s.w+' kg × '+s.r:s.r).join(' · ')
+  }
+  if(owner==='rene'){
+    const row=previous.Rudern||previous['Rudern mit Hanteln']
+    if(row)previous.Rudern=previous['Rudern mit Hanteln']=row
   }
   const sore=owner==='rene'&&enabled?readSoreness(owner,today):{}
   const recent=owner==='rene'&&enabled?insights({history:history.filter(e=>e.date>=shiftDate(today,-3)),log,owner,ownerOf,from:today,end:today}):{}
