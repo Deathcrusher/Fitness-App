@@ -27,3 +27,35 @@ describe('Nutrition diary',()=>{
  expect(validMeal({name:'x',kcal:20,protein:-1})).toBeNull()
  })
 })
+
+import {portion,dayStats,trends,JOURNAL} from './nutrition'
+describe('Nährstoffprotokoll',()=>{
+ const meal={name:'Chili',kcal:2000,protein:160,carbs:120,fat:32,fiber:'25,6',salt:0,estimated:true}
+ const date='2026-12-20'
+ const stamp='2026-12-20T14:00:00Z'
+ const done={['rene:'+date]:{owner:'rene',closed:true,updatedAt:stamp}}
+ it('scales fractions including real zeros and preserves missing values',()=>{
+  const result=portion(meal,4,'1,5')
+  expect(result).toMatchObject({kcal:750,protein:60,fat:12,carbs:45,fiber:9.6,salt:0,estimated:true})
+  expect(result.addedSugar).toBeUndefined()
+  expect(portion(meal,0,1)).toBeNull()
+  expect(validMeal({...meal,fiber:'-3'})).toBeNull()
+  expect(validGoals({water:2500,fat:80})).toMatchObject({water:2500,fat:80})
+ })
+ it('keeps partial data visible and excludes it from nutrient averages',()=>{
+  const data=saveMeal(saveMeal({},'rene',date,meal,'a',stamp),'rene',date,{name:'Alt',kcal:120,protein:10},'b',stamp)
+  const result=trends(data,done,'rene',date,30)
+  expect(result.list.at(-1).partial).toContain('fiber')
+  expect(result.means.fiber.avg).toBeNull()
+  expect(result.means.kcal.avg).toBe(2120)
+  expect(trends(data,{},'rene',date,7).count).toBe(0)
+  expect(trends(data,done,'connie',date,14).count).toBe(0)
+ })
+ it('merges different water records and respects removals and profiles',()=>{
+  const a={owner:'rene',date,kind:'water',ml:500,updatedAt:stamp}
+  const out=mergeFitflowData({[JOURNAL]:JSON.stringify({a:{...a,deleted:true},b:a})},{[JOURNAL]:JSON.stringify({a,c:{...a,owner:'connie',ml:250}})})
+  const merged=JSON.parse(out[JOURNAL])
+  expect(dayStats([],merged,'rene',date).values.water).toBe(500)
+  expect(dayStats([],merged,'connie',date).values.water).toBe(250)
+ })
+})

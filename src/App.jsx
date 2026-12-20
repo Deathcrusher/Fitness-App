@@ -80,7 +80,7 @@ import { orderedIndices, orderSignature, moveSessionBlock } from './lib/sessionO
 import HomeStudio from './components/HomeStudio'
 import Nutrition from './components/Nutrition'
 import MoreStudio from './components/MoreStudio'
-import { NUTRITION_KEY, NUTRITION_GOALS_KEY, readNutrition, dailyMeals, totals, saveMeal, removeMeal, localDate } from './lib/nutrition'
+import { JOURNAL, NUTRITION_KEY, NUTRITION_GOALS_KEY, readNutrition, dailyMeals, totals, saveMeal, removeMeal, localDate } from './lib/nutrition'
 import { ENERGY_ID, ENERGY_MODES, energyPlan, workSecondsFor } from './lib/energyPlan'
 import { CORE_SPECIAL_ID, coreSpecial } from './lib/coreSpecial'
 import { nextDueDay } from './lib/schedule'
@@ -204,6 +204,12 @@ export default function App() {
   const [voiceOn, setVoiceOn] = useState(coachEnabled)
   const [gear, setGear] = useState(loadGear)
   const [body, setBody] = useState(loadBody)
+  const [journal,setJournal] = useState(()=>readNutrition(JOURNAL))
+  useEffect(()=>{persist(JOURNAL,journal)},[journal])
+  function recordFood(entry) {
+    const id=entry.id || makeId()
+    setJournal(old=>old[id] && old[id].owner!==currentOwner ? old : {...old,[id]:{...entry,id,owner:currentOwner,updatedAt:new Date().toISOString()}})
+  }
   const [nutrition,setNutrition] = useState(()=>readNutrition())
   const [nutritionGoals,setNutritionGoals] = useState(()=>readNutrition(NUTRITION_GOALS_KEY))
   const [newBadges, setNewBadges] = useState([])
@@ -938,7 +944,7 @@ export default function App() {
       {view === 'train' ? (
         <>
           {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);showSession()}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} weekly={weekly} weeklyPanel={activeWorkout ? nextSessions : weekly ? <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/> : null} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
-          {tab === 'ernaehrung' && <Nutrition key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>setNutrition(old=>removeMeal(old,currentOwner,id))} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
+          {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
 
           {tab === 'training' && !activeWorkout && <ProgramPicker

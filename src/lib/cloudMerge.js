@@ -1,4 +1,4 @@
-import { mergeVersioned, NUTRITION_KEY, NUTRITION_GOALS_KEY } from './nutrition'
+import { JOURNAL, mergeVersioned, NUTRITION_KEY, NUTRITION_GOALS_KEY } from './nutrition'
 
 // Deterministic, additive merge of durable FitFlow data from different devices.
 // A complete immutable cloud snapshot is retained after every successful upload.
@@ -59,6 +59,7 @@ export function mergeFitflowData(local, remote) {
   mergeJSON('fitflow-history-v1', mergeHistory, [])
   mergeJSON('fitflow-log-v1', mergeLogs, {})
   mergeJSON('fitflow-body-v1', mergeBody, {})
+  mergeJSON(JOURNAL, mergeVersioned, {})
   mergeJSON(NUTRITION_KEY, mergeVersioned, {})
   mergeJSON(NUTRITION_GOALS_KEY, mergeVersioned, {})
   mergeJSON('fitflow-week-plan-v1', mergeVersioned, {})

@@ -19,14 +19,14 @@ export function numberValue(raw) {
 }
 export function validMeal(raw) {
   const kcal=numberValue(raw.kcal), protein=numberValue(raw.protein)
-  const name=String(raw.name||'').trim().slice(0,120)
+  const name=String(raw.name||'').trim().slice(0,500)
   if(!name || kcal===null || protein===null || kcal>20000 || protein>1000) return null
-  return {name,kcal:Math.round(kcal),protein:Math.round(protein*10)/10,meal:MEALS.includes(raw.meal)?raw.meal:'Snack'}
+  return extended({name,kcal:Math.round(kcal),protein:Math.round(protein*10)/10,meal:MEALS.includes(raw.meal)?raw.meal:'Snack',...(raw.vegetables?{vegetables:true}:{}),...(raw.estimated?{estimated:true}:{})},raw)
 }
 export function validGoals(raw) {
   const kcal=numberValue(raw.kcal), protein=numberValue(raw.protein)
   if((String(raw.kcal??'').trim() && kcal===null) || (String(raw.protein??'').trim() && protein===null) || (kcal!==null && (kcal<=0 || kcal>20000)) || (protein!==null && (protein<=0 || protein>1000))) return null
-  return {kcal,protein}
+  return extended({kcal,protein},raw,true)
 }
 export function dailyMeals(data,owner,date) {
   return Object.values(obj(data)).filter(e=>e && !e.deleted && e.owner===owner && e.date===date).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))||String(a.id).localeCompare(String(b.id)))
@@ -52,4 +52,56 @@ export function mergeVersioned(a,b) {
     if(!prev||newer>0||(newer===0 && (value.deleted || !prev.deleted)))result[id]=value
   }
   return Object.fromEntries(Object.entries(result).sort(([a],[b])=>a.localeCompare(b)))
+}
+
+export const JOURNAL='fitflow-food-journal-v1'
+export const nutrients={kcal:'Kalorien',protein:'Protein',carbs:'Kohlenhydrate',fat:'Fett',fiber:'Ballaststoffe',salt:'Salz',addedSugar:'Zugesetzter Zucker',water:'Wasser'}
+export const extras=Object.keys(nutrients).slice(2,-1)
+export const unit=k=>k==='kcal'?'kcal':k==='water'?'ml':'g'
+function extended(base, raw, goal=false){
+  for(const key of goal?[...extras,'water']:extras){
+    if(!String(raw[key]??'').trim())continue
+    const n=numberValue(raw[key])
+    if(n===null || n>(key==='water'?20000:5000) || (goal && n===0))return null
+    base[key]=Math.round(n*100)/100
+    if(goal && !base[key])return null
+  }
+  return base
+}
+export function portion(raw,count,amount){
+  const n=numberValue(count), a=numberValue(amount)
+  if(!n||!a)return null
+  const result={...raw}
+  for(const k of ['kcal','protein',...extras]){
+    const v=numberValue(raw[k])
+    if(v!==null)result[k]=Math.round(v*a/n*100)/100
+  }
+  return validMeal(result)
+}
+export function dayStats(rows,journal,owner,date){
+  const water=Object.values(journal).filter(e=>e.owner===owner&&e.date===date&&!e.deleted&&e.kind==='water')
+  const values={}, partial=[]
+  for(const k of ['kcal','protein',...extras]){
+    const nums=rows.map(e=>numberValue(e[k])).filter(n=>n!==null)
+    values[k]=nums.length?nums.reduce((a,b)=>a+b,0):null
+    if(nums.length && nums.length<rows.length)partial.push(k)
+  }
+  values.water=water.length?water.reduce((a,b)=>a+b.ml,0):null
+  const closed=journal[owner+':'+date]
+  const complete=!!(rows.length&&closed?.closed&&closed.owner===owner&&
+    rows.every(e=>(e.updatedAt||e.createdAt||'')<=closed.updatedAt))
+  return {values,partial,water,complete,date}
+}
+export function trends(data,journal,owner,date,days){
+  const list=Array.from({length:days},(_,i)=>{
+    const d=shiftDate(date,i-days+1)
+    return dayStats(dailyMeals(data,owner,d),journal,owner,d)
+  })
+  const complete=list.filter(x=>x.complete)
+  const means={}
+  for(const k of Object.keys(nutrients)){
+    const samples=complete.filter(x=>x.values[k]!=null&&!x.partial.includes(k))
+    means[k]={count:samples.length,avg:samples.length?samples.reduce((n,x)=>n+x.values[k],0)/samples.length:null}
+  }
+  return {list,means,count:complete.length}
 }
