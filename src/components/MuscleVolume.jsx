@@ -9,11 +9,14 @@ export default function MuscleVolume({levelOf,selected,onSelect,onFail,focus,val
  const [angle,turn]=useState(0)
  const [zone,zoom]=useState(0)
  const [moving,motion]=useState(false)
+ const pinch=useRef(null)
+ const [lens,setLens]=useState(null)
  const previous=useRef(focus)
  const cache=useRef({})
  useEffect(()=>{
    if(!focus||previous.current===focus)return
    previous.current=focus
+   setLens(null)
    const rear=['back','triceps','glutes','hamstrings','calves','lowerback'].includes(focus.muscle)
    turn(rear?Math.PI:0)
    zoom(['glutes','hamstrings','quads','calves'].includes(focus.muscle)?2:1)
@@ -33,6 +36,21 @@ export default function MuscleVolume({levelOf,selected,onSelect,onFail,focus,val
      ctx.putImageData(frame,0,0)
    }catch{onFail()}
  },[angle,selected,levelOf,onFail,scale])
+ function magnify(e){
+   if(e.touches.length!==2){pinch.current=null;return}
+   pointer.current=null
+   motion(false)
+   const [a,b]=e.touches
+   const gap=Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
+   if(!pinch.current){
+     const box=ref.current.getBoundingClientRect()
+     const pivot=lens?.pivot||((a.clientX+b.clientX)/2-box.left)/box.width*100+'% '+((a.clientY+b.clientY)/2-box.top)/box.height*100+'%'
+     pinch.current={gap,pivot,start:lens?.factor||1}
+   }
+   const {gap:initial,pivot,start}=pinch.current
+   const factor=Math.min(2.4,Math.max(1,start*gap/initial))
+   setLens(factor>1?{pivot,factor}:null)
+ }
  function start(e){
    if(!e.isPrimary||e.button!==0)return
    e.currentTarget.setPointerCapture(e.pointerId)
@@ -62,13 +80,14 @@ export default function MuscleVolume({levelOf,selected,onSelect,onFail,focus,val
    <div className="volumeScene" data-zone={zone}>
    <div className="volumeOrbit" aria-hidden="true"><i style={{transform:'rotate('+degrees+'deg)'}}/></div>
    <span className="volumeBearing">{degrees}°</span>
-   <canvas ref={ref} width={width*scale} height={height*scale} aria-label="3D-Muskelmodell. Mit Pfeiltasten drehen, Muskeln über die Liste auswählen." tabIndex={0}
+   <canvas ref={ref} style={{'--magnify':lens?.factor,'--pivot':lens?.pivot}}
+    onTouchStart={magnify} onTouchMove={magnify} onTouchEnd={magnify} onTouchCancel={()=>{pinch.current=null}} width={width*scale} height={height*scale} aria-label="3D-Muskelmodell. Mit Pfeiltasten drehen, Muskeln über die Liste auswählen." tabIndex={0}
     onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();turn(angle+(e.key==='ArrowRight'?1:-1)*Math.PI/8)}}}
     onPointerDown={start} onPointerMove={move} onPointerCancel={()=>{pointer.current=null;motion(false)}} onPointerUp={end}/>
    </div>
    {selected&&<button className="volumePick" onClick={()=>onSelect(null)} aria-label="Auswahl aufheben"><i className={'hl'+levelOf(selected)}/>{MUSCLES[selected]} · {value} <X size={15}/></button>}
    <div className="volumeZones" role="group" aria-label="Bildausschnitt">
-    {['Gesamt','Oberkörper','Beine'].map((name,i)=><button key={i} aria-pressed={zone===i} onClick={()=>zoom(i)}>{name}</button>)}
+    {['Gesamt','Oberkörper','Beine'].map((name,i)=><button key={i} aria-pressed={zone===i} onClick={()=>{zoom(i);setLens(null)}}>{name}</button>)}
    </div>
    <div className="volumeTools">
     <button aria-label="Nach links drehen" onClick={()=>turn(angle-Math.PI/4)}><RotateCcw size={17}/></button>
@@ -76,6 +95,6 @@ export default function MuscleVolume({levelOf,selected,onSelect,onFail,focus,val
     <button onClick={()=>turn(Math.PI)}>Hinten</button>
     <button aria-label="Nach rechts drehen" onClick={()=>turn(angle+Math.PI/4)}><RotateCw size={17}/></button>
    </div>
-   <small>Zum Drehen wischen · Muskel antippen</small>
+   <small>Wischen zum Drehen · Zwei Finger zum Zoomen</small>
  </div>
 }
