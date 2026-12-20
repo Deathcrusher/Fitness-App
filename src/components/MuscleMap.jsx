@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import MuscleVolume from './MuscleVolume'
 import { shiftDate } from '../lib/nutrition'
 import { MUSCLES, heatLevel, muscleSetsFor } from '../lib/muscles'
 import { dateKey } from './ProgressCalendar'
@@ -51,6 +52,14 @@ function Body({ side, levelOf, selected, onSelect }) {
 export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
   const [range, setRange] = useState('week')
   const [selected, setSelected] = useState(null)
+  const preference='muscle-view-'+owner
+  const [mode,setMode]=useState(()=>{try{return localStorage.getItem(preference)==='3D'?'3D':'2D'}catch{return '2D'}})
+  const [failed,setFailed]=useState(false)
+  function choose(value){
+    setMode(value)
+    setFailed(false)
+    try{localStorage.setItem(preference,value)}catch{ /* Session only */ }
+  }
   const r = RANGES[range]
 
   const sets = useMemo(() => {
@@ -98,6 +107,11 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
 
       <div className="muscleLayout">
       <div className="muscleAtlas">
+      <div className="segmented small volumeSwitch" role="group" aria-label="Körperansicht">
+        {['2D','3D'].map(v=><button key={v} type="button" aria-pressed={mode===v} className={mode===v?'active':''} onClick={()=>choose(v)}>{v}</button>)}
+      </div>
+      {failed&&<p role="status">3D ist gerade nicht verfügbar. Du siehst die 2D-Ansicht.</p>}
+      {mode==='3D'?<MuscleVolume levelOf={levelOf} selected={selected} onSelect={setSelected} onFail={()=>{choose('2D');setFailed(true)}}/>:
       <div className="muscleFigures">
         <figure>
           <svg viewBox="0 0 120 252" role="group" aria-label="Vorderseite"><Body side="front" levelOf={levelOf} selected={selected} onSelect={setSelected} /></svg>
@@ -107,7 +121,7 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
           <svg viewBox="0 0 120 252" role="group" aria-label="Rückseite"><Body side="back" levelOf={levelOf} selected={selected} onSelect={setSelected} /></svg>
           <figcaption>Hinten</figcaption>
         </figure>
-      </div>
+      </div>}
 
       <div className="heatScale" aria-label="Gewichtete Sätze pro Woche">
         {['0','< 3','3–<6','6–<10','10+'].map((label,i)=><span key={label}><i className={'hl'+i}/>{label}</span>)}
@@ -118,7 +132,7 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
           : <><strong>{rows.filter(x=>x.v>0).length} von {rows.length} Muskelgruppen</strong><small>Muskel für Details auswählen</small></>}
       </div>
       </div>
-      {any ? (
+      {any || mode==='3D' ? (
         <div>
           <ul className="muscleList">
             {rows.map(({ m, v }) => (
