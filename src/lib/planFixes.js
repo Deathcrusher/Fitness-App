@@ -8,24 +8,10 @@ export function applyPlanFixes() {
   const monday = mondayIndex >= 0 ? renePlan.days[mondayIndex] : null
   if (!monday) return
 
-  if (!renePlan.equipment.includes('Hometrainer')) {
-    renePlan.equipment = `${renePlan.equipment}, Hometrainer`
-  }
-
   const rowing = monday.steps.find((item) => item.name === 'Rudern')
   if (rowing) {
     rowing.reps = '3 x 10'
     rowing.sets = 3
-  }
-
-  const hasBikeFinish = monday.steps.some((item) => item.name === 'Hometrainer Finish')
-  if (!hasBikeFinish) {
-    monday.steps.push({
-      type: 'cardio',
-      name: 'Hometrainer Finish',
-      detail: 'Nach dem Krafttraining 15–20 Minuten in moderatem Tempo fahren und gleichmäßig atmen.',
-      reps: '15–20 Min',
-    })
   }
 
   try {

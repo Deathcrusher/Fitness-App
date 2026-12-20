@@ -80,7 +80,7 @@ import { orderedIndices, orderSignature, moveSessionBlock } from './lib/sessionO
 import HomeStudio from './components/HomeStudio'
 import Nutrition from './components/Nutrition'
 import MoreStudio from './components/MoreStudio'
-import { NUTRITION_KEY, NUTRITION_GOALS_KEY, readNutrition, dailyMeals, totals, saveMeal, removeMeal, localDate } from './lib/nutrition'
+import { JOURNAL, NUTRITION_KEY, NUTRITION_GOALS_KEY, readNutrition, dailyMeals, totals, saveMeal, removeMeal, localDate } from './lib/nutrition'
 import { ENERGY_ID, ENERGY_MODES, energyPlan, workSecondsFor } from './lib/energyPlan'
 import { CORE_SPECIAL_ID, coreSpecial } from './lib/coreSpecial'
 import { nextDueDay } from './lib/schedule'
@@ -165,8 +165,9 @@ export default function App() {
   const [sessionOrder,setSessionOrder] = useState(savedOrder)
   const [phase, setPhase] = useState(saved.overview === false && ['rest','done'].includes(saved.phase) ? saved.phase : 'work')
   const [running, setRunning] = useState(false)
-  const [seconds, setSeconds] = useState(saved.overview === false && saved.phase==='rest' ? Math.max(0, Number(saved.pauseSeconds)||60) : (initialWork ?? 0))
+  const [seconds, setSeconds] = useState(saved.overview === false && saved.phase==='rest' ? Math.max(0, Number(saved.restOverride || initialStep?.restSec || saved.pauseSeconds)||60) : (initialWork ?? 0))
   const [workSeconds, setWorkSeconds] = useState(initialWork != null ? initialWork : 0)
+  const [restOverride, setRestOverride] = useState(saved.restOverride || null)
   const [pauseSeconds, setPauseSeconds] = useState(saved.pauseSeconds || 60)
   const [showVideo, setShowVideo] = useState(false)
   const [imageMode, setImageMode] = useState('anim')
@@ -203,6 +204,12 @@ export default function App() {
   const [voiceOn, setVoiceOn] = useState(coachEnabled)
   const [gear, setGear] = useState(loadGear)
   const [body, setBody] = useState(loadBody)
+  const [journal,setJournal] = useState(()=>readNutrition(JOURNAL))
+  useEffect(()=>{persist(JOURNAL,journal)},[journal])
+  function recordFood(entry) {
+    const id=entry.id || makeId()
+    setJournal(old=>old[id] && old[id].owner!==currentOwner ? old : {...old,[id]:{...entry,id,owner:currentOwner,updatedAt:new Date().toISOString()}})
+  }
   const [nutrition,setNutrition] = useState(()=>readNutrition())
   const [nutritionGoals,setNutritionGoals] = useState(()=>readNutrition(NUTRITION_GOALS_KEY))
   const [newBadges, setNewBadges] = useState([])
@@ -225,12 +232,13 @@ export default function App() {
   const orderIndices = orderedIndices(baseSteps, sessionOrder?.key===orderKey ? sessionOrder : null)
   const steps = orderIndices.map(i=>baseSteps[i])
   const currentStep = steps[stepIndex] || steps[steps.length - 1]
+  const restDuration = currentStep.restSec ? (restOverride || currentStep.restSec) : pauseSeconds
   const parsedWork = workSecondsFor(currentStep, timedSeconds)
   const isTimed = parsedWork != null
   const meta = TYPE_META[currentStep.type]
   const TypeIcon = meta.icon
 
-  const imagePerson = plan.builtin ? person : 'custom'
+  const imagePerson = plan.builtin ? person : plan.weeklyFor?.owner === 'rene' ? 'rene' : 'custom'
   const currentImage = imageFor(currentStep, imagePerson)
   const currentImageFocus = imageFocusFor(currentStep, imagePerson)
   const currentGuide = movementGuideFor(currentStep, imagePerson)
@@ -345,8 +353,8 @@ export default function App() {
   }
 
   useEffect(() => {
-    persist(STORAGE_KEY, { person, dayIndex, stepIndex, setIndex, phase, pauseSeconds, doneSteps, setsDone, sessionLog, prs, overview, order:sessionOrder })
-  }, [person, dayIndex, stepIndex, setIndex, phase, pauseSeconds, doneSteps, setsDone, sessionLog, prs, overview, sessionOrder])
+    persist(STORAGE_KEY, { person, dayIndex, stepIndex, setIndex, phase, pauseSeconds, restOverride, doneSteps, setsDone, sessionLog, prs, overview, order:sessionOrder })
+  }, [person, dayIndex, stepIndex, setIndex, phase, pauseSeconds, restOverride, doneSteps, setsDone, sessionLog, prs, overview, sessionOrder])
   useEffect(() => { saveLog(log) }, [log])
   useEffect(() => { persist(GOAL_KEY, String(goal)) }, [goal])
   useEffect(() => { persist(SESSION_KEY, session) }, [session])
@@ -495,8 +503,9 @@ export default function App() {
       finishWorkout(1, nextSessionLog, done)
       return
     }
+    setRestOverride(null)
     setPhase('rest')
-    setClock(pauseSeconds, true)
+    setClock(currentStep.restSec || pauseSeconds, true)
     setRunning(true)
     setShowVideo(false)
   }
@@ -628,7 +637,7 @@ export default function App() {
       endsAtRef.current = null
       return
     }
-    const start = seconds > 0 ? seconds : (phase === 'rest' ? pauseSeconds : workSeconds)
+    const start = seconds > 0 ? seconds : (phase === 'rest' ? restDuration : workSeconds)
     unlockCoach()
     startSession()
     setClock(start, true)
@@ -636,7 +645,8 @@ export default function App() {
   }
 
   function changePause(value) {
-    setPauseSeconds(value)
+    if (currentStep.restSec) setRestOverride(value)
+    else setPauseSeconds(value)
     if (phase === 'rest') setClock(value, running)
   }
 
@@ -647,7 +657,7 @@ export default function App() {
 
   function resetPause() {
     setRunning(false)
-    setClock(pauseSeconds, false)
+    setClock(restDuration, false)
   }
 
   function resetWorkout() {
@@ -934,7 +944,7 @@ export default function App() {
       {view === 'train' ? (
         <>
           {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);showSession()}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} weekly={weekly} weeklyPanel={activeWorkout ? nextSessions : weekly ? <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/> : null} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
-          {tab === 'ernaehrung' && <Nutrition key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>setNutrition(old=>removeMeal(old,currentOwner,id))} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
+          {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
 
           {tab === 'training' && !activeWorkout && <ProgramPicker
@@ -1077,7 +1087,7 @@ export default function App() {
                   {showTimer && phase === 'rest' && (
                     <TimerRing
                       seconds={seconds}
-                      total={pauseSeconds}
+                      total={restDuration}
                       label={isSetRest ? 'Satzpause' : 'Pause'}
                       running={running}
                     />
@@ -1104,8 +1114,8 @@ export default function App() {
                       </div>
                       <div className="restPresets" aria-label="Pausenlänge">
                         <span>Pause</span>
-                        {PAUSE_PRESETS.map((preset) => (
-                          <button key={preset} className={pauseSeconds === preset ? 'active' : ''} onClick={() => changePause(preset)}>
+                        {(currentStep.restSec ? [60,75,90,120,180] : PAUSE_PRESETS).map((preset) => (
+                          <button key={preset} className={restDuration === preset ? 'active' : ''} onClick={() => changePause(preset)}>
                             {preset}s
                           </button>
                         ))}

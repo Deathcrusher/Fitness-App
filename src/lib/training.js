@@ -114,7 +114,12 @@ export function smartSuggestion(last, range, step, comeback) {
     return { kind: 'comeback', w: 0, r: comeback.target, text: `Einstieg: ${comeback.target} Wdh.`, note: `Diese Übung zuletzt vor ${days} Tagen.` }
   }
 
-  const allHit = sets.every((s) => s.r >= range[1])
+  const consistent = !step?.restSec || (sets.length >= 3 && sets.every(s => s.w === topW))
+  if (!consistent && topW > 0) {
+    const w = Math.min(...sets.map(s=>s.w || 0))
+    return { kind:'hold', w, r:range[0], text:fmtKg(w)+' festigen', note:'Erst drei gleichmäßige Sätze am oberen Ende schaffen.' }
+  }
+  const allHit = consistent && sets.every((s) => s.r >= range[1])
   const allMin = sets.every((s) => s.r >= range[0])
 
   if (comeback?.kind === 'ramp' && feel !== 'hard' && allMin) {
