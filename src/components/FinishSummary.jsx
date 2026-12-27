@@ -4,7 +4,7 @@ import { renderShareCard, shareImage } from '../lib/shareCard'
 import { fmtVolume, humanDuration } from '../lib/storage'
 import BadgeIcon from './BadgeIcon'
 
-export default function FinishSummary({ day, durationMs, volume, completed, total, sets, weekCount, goal, prs, badges = [], name, muscles, onStats, onRestart, maintenance = false }) {
+export default function FinishSummary({ cardioPanel, day, durationMs, volume, completed, total, sets, weekCount, goal, prs, badges = [], name, muscles, onStats, onRestart, maintenance = false }) {
   const [sharing, setSharing] = useState(null)
 
   async function share() {
@@ -54,6 +54,7 @@ export default function FinishSummary({ day, durationMs, volume, completed, tota
         </div>
       )}
       <span className="savedSuccess"><CheckCircle2 size={16} /> Im Kalender gespeichert</span>
+        {cardioPanel}
         <div className="finishActions">
           <button className="primaryAction" onClick={onStats}><CalendarDays size={20} /> Fortschritt</button>
           <button className="ghostBtn" onClick={share} disabled={sharing === 'busy'}><Share2 size={18} /> {sharing === 'busy' ? 'Erstelle Bild …' : 'Teilen'}</button>

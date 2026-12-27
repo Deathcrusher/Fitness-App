@@ -1,3 +1,5 @@
+import CardioFinish from './components/CardioFinish'
+import {attachCardio} from './lib/cardioFinish'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ChartColumn,
@@ -287,6 +289,13 @@ export default function App() {
   const maintenance = isMaintenance(currentOwner)
   const lastWorkout = personalHistory[personalHistory.length - 1]
   const today = dateKey()
+  const finishEntry = tab==='training' ? personalHistory.find(e=>e.key===today+':'+sessionKey) : lastWorkout
+  const cardioPanel = !activeWorkout && finishEntry?.date===today && finishEntry.owner===currentOwner && finishEntry.key && (
+    <CardioFinish key={finishEntry.key} entry={finishEntry} onSave={seconds=>{
+      const stamp=new Date().toISOString()
+      setHistory(rows=>attachCardio(rows,finishEntry.key,currentOwner,seconds,stamp))
+    }}/>
+  )
   const loggable = phase === 'work' && isLoggable(currentStep)
   const weighted = usesWeight(currentStep)
   const lastLog = loggable ? lastEntry(log, currentOwner, currentStep.name, today) : null
@@ -945,6 +954,7 @@ export default function App() {
 
       {view === 'train' ? (
         <>
+          {tab === 'heute' && cardioPanel}
           {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);showSession()}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} weekly={weekly} weeklyPanel={activeWorkout ? nextSessions : weekly ? <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/> : null} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
           {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
@@ -998,7 +1008,7 @@ export default function App() {
             ) : (
             <article className={`sessionCard${phase!=='done'?' ffLiveSession':''}${phase==='rest'?' ffLiveRest':''}`}>
               {phase === 'done' ? (
-                <FinishSummary
+                <FinishSummary cardioPanel={cardioPanel}
                   day={day}
                   durationMs={lastWorkout?.durationSec ? lastWorkout.durationSec * 1000 : elapsedMs}
                   volume={sessionVolume}
