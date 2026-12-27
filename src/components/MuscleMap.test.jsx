@@ -24,3 +24,26 @@ it('starts in 2D and restores the original map when canvas is unavailable',()=>{
    delete globalThis.IS_REACT_ACT_ENVIRONMENT
  }
 })
+
+it('shows only today and compares with yesterday, then restores weekly totals',()=>{
+ globalThis.IS_REACT_ACT_ENVIRONMENT=true
+ vi.useFakeTimers()
+ vi.setSystemTime(new Date(2026,11,27,15))
+ const el=document.createElement('div'),root=createRoot(el)
+ const history=[{date:'2026-12-26',muscles:{chest:2}},{date:'2026-12-27',muscles:{chest:5}}]
+ const select=label=>act(()=>Array.from(el.querySelectorAll('[role=tab]')).find(b=>b.textContent===label).click())
+ const value=()=>el.querySelector('.muscleList .num').textContent
+ try{
+  act(()=>root.render(<MuscleMap owner="rene" ownerName="René" history={history} log={{}} ownerOf={()=>'rene'}/>))
+  select('Heute')
+  expect(value()).toBe('5')
+  act(()=>el.querySelector('.muscleList button').click())
+  expect(el.querySelector('.muscleReadout').textContent).toContain('+3 gegenüber gestern')
+  select('7 Tage')
+  expect(value()).toBe('7')
+ }finally{
+  act(()=>root.unmount())
+  vi.useRealTimers()
+  delete globalThis.IS_REACT_ACT_ENVIRONMENT
+ }
+})

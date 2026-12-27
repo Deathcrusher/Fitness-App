@@ -7,6 +7,7 @@ import { dateKey } from './ProgressCalendar'
 import { fmtNum } from '../lib/training'
 
 const RANGES = {
+  today: { label: 'Heute', days: 1, weeks: 1 },
   week: { label: '7 Tage', days: 7, weeks: 1 },
   month: { label: '4 Wochen', days: 28, weeks: 4 },
 }
@@ -63,6 +64,8 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
     try{localStorage.setItem(preference,value)}catch{ /* Session only */ }
   }
   const r = RANGES[range]
+  const daily = range === 'today'
+  const unit = daily ? 'Sätze heute' : 'Sätze pro Woche'
 
   const [offset, rewind]=useState(0)
   const [recovery,showRecovery]=useState(false)
@@ -93,7 +96,7 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
   const previous = useMemo(() => muscleSetsFor({
     history, log, owner, ownerOf, from: shiftDate(fromKey,-r.days), to: fromKey
   }), [history, log, owner, ownerOf, fromKey, r.days])
-  const setLabel = sel && `${fmtNum(sel.v)} ${fmtNum(sel.v)==='1'?'Satz':'Sätze'}${range==='week'?'':'/Woche'}`
+  const setLabel = sel && `${fmtNum(sel.v)} ${fmtNum(sel.v)==='1'?'Satz':'Sätze'}${range==='month'?'/Woche':''}`
   const change = sel && (sel.v - (previous[selected] || 0) / r.weeks)
   const partialSessions = currentSessions.filter(entry => entry.partial)
 
@@ -102,12 +105,12 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
       <div className="chartHead">
         <div>
           <h3>Muskel-Heatmap</h3>
-          <p>{ownerName} · {range === 'week' ? 'Sätze in 7 Tagen' : 'Ø Sätze pro Woche (4 Wochen)'}</p>
+          <p>{ownerName} · {daily ? unit : range === 'week' ? 'Sätze in 7 Tagen' : 'Ø Sätze pro Woche (4 Wochen)'}</p>
         </div>
       </div>
-      <div className="segmented small" role="tablist" aria-label="Zeitraum">
+      <div className="segmented small" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))"}} role="tablist" aria-label="Zeitraum">
         {Object.entries(RANGES).map(([key, item]) => (
-          <button key={key} role="tab" aria-selected={range === key} className={range === key ? 'active' : ''} onClick={() => setRange(key)}>{item.label}</button>
+          <button key={key} role="tab" aria-selected={range === key} className={range === key ? 'active' : ''} onClick={() => { if(key==="today") rewind(0); setRange(key) }}>{item.label}</button>
         ))}
       </div>
 
@@ -138,17 +141,17 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
         </figure>
       </div>}
 
-      <div className="atlasTime">
+      {!daily && <div className="atlasTime">
        <div><b>{short(fromKey)} – {short(end)}{end.slice(0,4)}</b><button disabled={!offset} onClick={()=>rewind(0)}>{offset?'Zu heute':'Heute'}</button></div>
        <input aria-label="Zeitreise" aria-valuetext={offset?'Vor '+offset+' Wochen':'Heute'} type="range" min="0" max="12" value={12-offset} onChange={e=>rewind(12-Number(e.target.value))}/>
-      </div>
-      <div className="heatScale" aria-label={recovery?'Geschätzte Regeneration':'Gewichtete Sätze pro Woche'}>
+      </div>}
+      <div className="heatScale" aria-label={recovery?'Geschätzte Regeneration':'Gewichtete '+unit}>
         {(recovery?['Unklar','≥ 7 Tage','Erholt*','Erholt sich','Frisch']:['0','< 3','3–<6','6–<10','10+']).map((label,i)=><span key={label}><i className={'hl'+i}/>{label}</span>)}
       </div>
       {recovery&&<small className="atlasHint">* Geschätzt · Stand am {short(end)}</small>}
       <div className="muscleReadout"  aria-live="polite">
         {sel ? <><strong>{sel.name} · {setLabel}</strong>
-          <small>{Object.keys(previous).length ? (change>0?'+':'')+fmtNum(change)+' gegenüber den vorigen '+(range==='week'?'7 Tagen':'4 Wochen') : 'Keine Vergleichsdaten'}</small></>
+          <small>{Object.keys(previous).length ? (change>0?'+':'')+fmtNum(change)+(daily?' gegenüber gestern':' gegenüber den vorigen '+(range==='week'?'7 Tagen':'4 Wochen')) : 'Keine Vergleichsdaten'}</small></>
           : <><strong>{rows.filter(x=>x.v>0).length} von {rows.length} Muskelgruppen</strong><small>Muskel für Details auswählen</small></>}
       </div>
       {detail&&<section className="atlasDetail">
@@ -174,14 +177,14 @@ export default function MuscleMap({ history, log, owner, ownerName, ownerOf }) {
               </li>
             ))}
           </ul>
-          {recovery&&<p className="chartNote">Farbe = geschätzte Erholung · Zahl = Sätze pro Woche</p>}
+          {recovery&&<p className="chartNote">Farbe = geschätzte Erholung · Zahl = {unit}</p>}
           <p className="chartNote">Sätze zählen für Hauptmuskeln voll und für mitarbeitende Muskeln anteilig.</p>
         </div>
-      ) : <p className="chartNote">Noch keine Muskelsätze erfasst. Nach dem ersten Krafttraining siehst du hier deine Verteilung.</p>}
+      ) : <p className="chartNote">{daily?'Heute sind noch keine Kraftsätze gespeichert.':'Keine Kraftsätze in diesem Zeitraum.'}</p>}
       </div>
       {any&&<section className="atlasBalance">
        <h4>Muskelbalance</h4>
-       <small>Gewichtete Sätze pro Woche · Gleiche Werte sind kein Trainingsziel.</small>
+       <small>Gewichtete {unit} · Gleiche Werte sind kein Trainingsziel.</small>
        {[['chest','back'],['biceps','triceps'],['quads','hamstrings'],['Oberkörper','Unterkörper']].map(([a,b],i)=>{
          const sum=keys=>keys.reduce((n,k)=>n+perWeek(k),0)
          const x=i===3?sum(['chest','back','shoulders','biceps','triceps','forearms']):perWeek(a)
