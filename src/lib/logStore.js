@@ -74,6 +74,7 @@ export function isLoggable(step) {
 
 /** Wird die Übung typischerweise mit Gewicht gemacht? */
 export function usesWeight(step) {
+  if (step?.gripCue) return false
   const key = moveFor(step)
   if (step?.gentle && (key === 'wallPushup' || key === 'chairSquat' || key === 'calfRaise')) return false
   if (key && MOVES[key]?.bell) return true
@@ -117,6 +118,7 @@ export function isRecord(previous, set) {
 
 /** Steigerungsvorschlag: doppelte Progression plus Gefühl und Comeback nach Pausen */
 export function suggestion(last, range, step, comeback = null, owner, options={}) {
+  if (step?.gripCue) return null
   if(owner==='rene'&&(!step?.gentle||Number.isFinite(step.smartScale))){
     const target=homeTarget(last,range,weightOptions(options.dumbbells),options.required??parseSets(step?.reps).sets,comeback,step?.smartScale)
     if(target)return target
