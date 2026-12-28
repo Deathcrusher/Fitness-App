@@ -1,6 +1,6 @@
 import CardioFinish from './components/CardioFinish'
 import {attachCardio} from './lib/cardioFinish'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChartColumn,
   House,
@@ -126,8 +126,29 @@ import {
 const PAUSE_PRESETS = [30, 60, 90]
 const WORK_PRESETS = [20, 30, 45, 60, 90]
 const APP_VERSION = __APP_VERSION__
+// Keep elapsed-time ticks local. Other tabs and the weekly planner don't need a one-second repaint.
+function SessionClock({session}) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!session?.running) return
+    const update = () => setNow(Date.now())
+    update()
+    const id = window.setInterval(update, 1000)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [session])
+  const elapsed = session ? sessionElapsed(session, now) : 0
+  return <span className={`sessionClock${session?.running ? ' live' : ''}`}>
+    <Hourglass size={15} /> {formatDuration(elapsed)}
+  </span>
+}
+
 export default function App() {
-  const [customPlans, setCustomPlans] = useState(()=>refreshFlexPreview(loadCustomPlans(),loadState(),dateKey(),builtinPlans.rene))
+  const [saved] = useState(loadState)
+  const [customPlans, setCustomPlans] = useState(()=>refreshFlexPreview(loadCustomPlans(),saved,dateKey(),builtinPlans.rene))
   const [videos, setVideos] = useState(loadVideos)
   const [history, setHistory] = useState(loadHistory)
   const [weekPlans, setWeekPlans] = useState(loadWeekPlans)
@@ -135,7 +156,6 @@ export default function App() {
   const energyPreset = energyPlan(energyMode)
   const allPlans = { ...builtinPlans, ...customPlans, [ENERGY_ID]: energyPreset, [CORE_SPECIAL_ID]: coreSpecial }
 
-  const saved = loadState()
   const savedPerson = allPlans[saved.person] ? saved.person : 'connie'
   const savedDayIndex = Math.min(
     Math.max(Number(saved.dayIndex) || 0, 0),
@@ -180,26 +200,21 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState(null)
   const [updating, setUpdating] = useState(false)
   const [setIndex, setSetIndex] = useState(() => saved.overview === false ? Math.max(0,Math.floor(Number(saved.setIndex)||0)) : 0)
-  const [doneSteps, setDoneSteps] = useState(() => {
-    const s = loadState()
-    return s.doneSteps || {}
-  })
+  const [doneSteps, setDoneSteps] = useState(() => saved.doneSteps || {})
   const [setsOverrides, setSetsOverrides] = useState(() => {
     try { return JSON.parse(localStorage.getItem(SETS_KEY) || '{}') }
     catch { return {} }
   })
-  const [setsDone, setSetsDone] = useState(() => Number(loadState().setsDone) || 0)
+  const [setsDone, setSetsDone] = useState(() => Number(saved.setsDone) || 0)
   const [theme, setTheme] = useState(loadTheme)
   const [session, setSession] = useState(loadSession)
-  const [nowMs, setNowMs] = useState(() => Date.now())
   const [confirmRestart, setConfirmRestart] = useState(false)
   const [log, setLog] = useState(loadLog)
-  const [sessionLog, setSessionLog] = useState(() => loadState().sessionLog || {})
-  const [prs, setPrs] = useState(() => loadState().prs || [])
+  const [sessionLog, setSessionLog] = useState(() => saved.sessionLog || {})
+  const [prs, setPrs] = useState(() => saved.prs || [])
   const [draft, setDraft] = useState(null)
   const [overview, setOverview] = useState(() => {
-    const st = loadState()
-    return !(Number(st.stepIndex) > 0 || Object.keys(st.doneSteps || {}).length > 0 || st.overview === false)
+    return !(Number(saved.stepIndex) > 0 || Object.keys(saved.doneSteps || {}).length > 0 || saved.overview === false)
   })
   const [sheetStep, setSheetStep] = useState(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -269,7 +284,7 @@ export default function App() {
   const isSetRest = phase === 'rest' && setIndex < effectiveSets - 1
   const restEnded = phase === 'rest' && seconds === 0 && !running
   const sessionKey = `${person}:${dayIndex}`
-  const elapsedMs = session.key === sessionKey ? sessionElapsed(session, nowMs) : 0
+  const currentSession = session.key === sessionKey ? session : null
   const completedExercises = Object.values(doneSteps).filter((value) => value === true).length
   const nextUp = (() => {
     if (phase === 'done') return null
@@ -285,7 +300,8 @@ export default function App() {
     if (up.kind === 'round') return { kind: 'round', label: steps[up.step].name, sub: `Nach der Pause: Runde ${up.set + 1}`, step: steps[up.step] }
     return { kind: 'step', label: steps[up.step].name, step: steps[up.step] }
   })()
-  const personalHistory = history.filter(entry => ownerOfEntry(entry, customPlans) === currentOwner)
+  const personalHistory = useMemo(() => history.filter(entry => ownerOfEntry(entry, customPlans) === currentOwner),
+    [history, customPlans, currentOwner])
   const maintenance = isMaintenance(currentOwner)
   const lastWorkout = personalHistory[personalHistory.length - 1]
   const today = dateKey()
@@ -308,7 +324,15 @@ export default function App() {
     : { key: draftKey, ...draftFor({ options, log, owner: currentOwner, step: currentStep, setIndex, today, sessionSets: sessionLog[stepIndex] }) }
   const sessionVolume = Object.values(sessionLog).reduce((n, sets) => n + volumeOf(sets || []), 0)
   const weekCount = weekCountOf(personalHistory)
-  const weekly = ['rene','connie'].includes(currentOwner) ? weeklyContext({owner:currentOwner,today,history:personalHistory,customPlans,basePlan:builtinPlans[currentOwner],log,ownerOf:e=>ownerOfEntry(e,customPlans),preference:weekPlans[currentOwner]}) : null
+  const weekly = useMemo(() => {
+    if (!['rene','connie'].includes(currentOwner)) return null
+    return weeklyContext({
+      owner:currentOwner, today, history:personalHistory, customPlans, basePlan:builtinPlans[currentOwner],
+      log, ownerOf:e=>ownerOfEntry(e,customPlans), preference:weekPlans[currentOwner]
+    })
+    // Returning from Statistics must also refresh soreness feedback stored by MuscleMap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab])
   const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
   const weeklyStartBlocked = Boolean(plan.weeklyFor && (!weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.date!==today || Boolean(plan.weeklyFor.flex)!==weekly.flex || plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1))
   const smart = activeWorkout || weekly?.enabled ? null : smartContext({ owner:currentOwner, basePlan:builtinPlans[currentOwner], history:personalHistory, today })
@@ -383,12 +407,6 @@ export default function App() {
   useEffect(() => { persist(NUTRITION_GOALS_KEY,nutritionGoals) }, [nutritionGoals])
 
   useEffect(() => {
-    if (!session.running) return undefined
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [session.running])
-
-  useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)')
     function apply() {
       const resolved = theme === 'system' ? (media?.matches ? 'dark' : 'light') : theme
@@ -410,7 +428,6 @@ export default function App() {
 
   function startSession() {
     const now = Date.now()
-    setNowMs(now)
     setSession((prev) => {
       if (prev.key === sessionKey && prev.running) return prev
       const base = prev.key === sessionKey ? prev.elapsedMs : 0
@@ -421,7 +438,6 @@ export default function App() {
   function stopSession() {
     const now = Date.now()
     const total = session.key === sessionKey ? sessionElapsed(session, now) : 0
-    setNowMs(now)
     setSession({ key: sessionKey, startedAt: null, elapsedMs: total, running: false })
     return total
   }
@@ -1010,7 +1026,7 @@ export default function App() {
               {phase === 'done' ? (
                 <FinishSummary cardioPanel={cardioPanel}
                   day={day}
-                  durationMs={lastWorkout?.durationSec ? lastWorkout.durationSec * 1000 : elapsedMs}
+                  durationMs={lastWorkout?.durationSec ? lastWorkout.durationSec * 1000 : currentSession ? sessionElapsed(currentSession) : 0}
                   volume={sessionVolume}
                   maintenance={maintenance}
                   completed={completedExercises}
@@ -1028,9 +1044,7 @@ export default function App() {
               ) : (
                 <>
                   <div className="sessionTop" ref={liveRef}>
-                    <span className={`sessionClock${session.running && session.key === sessionKey ? ' live' : ''}`}>
-                      <Hourglass size={15} /> {elapsedMs > 0 ? formatDuration(elapsedMs) : '00:00'}
-                    </span>
+                    <SessionClock session={currentSession} />
                     <span className="sessionCount">
                       {stepIndex + 1} von {steps.length}
                       <button className="voiceBtn" onClick={() => toggleVoice()} aria-pressed={voiceOn} aria-label={voiceOn ? 'Countdown-Ansage ausschalten' : 'Countdown-Ansage einschalten'}>

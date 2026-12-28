@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-// Native touch listeners are deliberately non-passive only for movement/end.
-// Before the hold threshold, a swipe is ordinary page scrolling.
+// Only a press on a grip can start a drag. Ordinary rows never intercept scrolling.
 export const HOLD_MS=350
 export const MOVE_TOLERANCE=10
 export function destinationFor(blocks, source, y, rectangles){
@@ -22,8 +21,15 @@ export function useExerciseDrag(blocks,enabled,onMove){
  useEffect(()=>{
   const el=root.current
   if(!enabled||!el)return
-  let gesture=null,hold=null,raf=null
-  const clear=()=>{if(hold!==null)clearTimeout(hold);hold=null;if(raf!==null)cancelAnimationFrame(raf);raf=null}
+  let gesture=null,hold=null,raf=null,handle=null
+  function clear(){
+   if(hold!==null)clearTimeout(hold)
+   if(raf!==null)cancelAnimationFrame(raf)
+   hold=raf=null
+   handle?.removeEventListener('touchmove',tm)
+   handle?.removeEventListener('touchend',te)
+   handle=null
+  }
   const rects=()=>Object.fromEntries([...el.querySelectorAll('[data-order-start]')].map(n=>[Number(n.dataset.orderStart),n.getBoundingClientRect()]))
   function refresh(){
    if(!gesture?.active)return
@@ -45,10 +51,17 @@ export function useExerciseDrag(blocks,enabled,onMove){
   }
   function begin(target,x,y,kind,id){
    if(gesture)return
-   const node=target.closest?.('[data-order-start]')
-   if(!node||!el.contains(node)||target.closest?.('.stepInfo'))return
+   const grip=target.closest?.('.ffDragGrip')
+   const node=grip?.closest('[data-order-start]')
+   if(!node||!el.contains(node))return
    const source=Number(node.dataset.orderStart),block=latest.current.blocks.find(b=>b.start===source)
    if(!block||block.locked)return
+   if(kind==='touch'){
+    // Touch events keep their original target even when the finger leaves the grip.
+    handle=grip
+    handle.addEventListener('touchmove',tm,{passive:false})
+    handle.addEventListener('touchend',te,{passive:false})
+   }
    gesture={source,target:source,x,y,initialX:x,initialY:y,kind,id,active:false,offset:y-node.getBoundingClientRect().top}
    hold=setTimeout(()=>{
     if(!gesture)return
@@ -81,19 +94,17 @@ export function useExerciseDrag(blocks,enabled,onMove){
   const ts=e=>{if(e.touches.length!==1){end(false);return}const t=e.touches[0];begin(e.target,t.clientX,t.clientY,'touch',t.identifier)}
   const tm=e=>{if(gesture?.kind!=='touch')return;if(e.touches.length!==1){end(false,e);return}const t=[...e.touches].find(t=>t.identifier===gesture.id);if(t)move(t.clientX,t.clientY,e)}
   const te=e=>{if(gesture?.kind==='touch'&&[...e.changedTouches].some(t=>t.identifier===gesture.id))end(true,e)}
-  const tc=e=>{if(gesture?.kind==='touch')end(false,e)}
+  const tc=()=>{if(gesture?.kind==='touch')end(false)}
   const md=e=>{if(e.button===0&&Date.now()>suppress.current)begin(e.target,e.clientX,e.clientY,'mouse',0)}
   const mm=e=>{if(gesture?.kind==='mouse')move(e.clientX,e.clientY,e)}
   const mu=e=>{if(gesture?.kind==='mouse')end(true,e)}
   const cancel=()=>end(false)
   const menu=e=>{if(gesture||Date.now()<suppress.current)e.preventDefault()}
-  const click=e=>{if(Date.now()<suppress.current){e.preventDefault();e.stopPropagation()}}
+  const click=e=>{if(e.target.closest?.('.ffDragGrip')&&Date.now()<suppress.current){e.preventDefault();e.stopPropagation()}}
   const select=e=>{if(gesture?.active)e.preventDefault()}
   const key=e=>{if(e.key==='Escape')end(false)}
   el.addEventListener('touchstart',ts,{passive:true})
-  window.addEventListener('touchmove',tm,{passive:false})
-  window.addEventListener('touchend',te,{passive:false})
-  window.addEventListener('touchcancel',tc)
+  window.addEventListener('touchcancel',tc,{passive:true})
   el.addEventListener('mousedown',md)
   window.addEventListener('mousemove',mm)
   window.addEventListener('mouseup',mu)
@@ -104,7 +115,7 @@ export function useExerciseDrag(blocks,enabled,onMove){
   el.addEventListener('click',click,true)
   return ()=>{
    clear();gesture=null
-   el.removeEventListener('touchstart',ts);window.removeEventListener('touchmove',tm);window.removeEventListener('touchend',te);window.removeEventListener('touchcancel',tc)
+   el.removeEventListener('touchstart',ts);window.removeEventListener('touchcancel',tc)
    el.removeEventListener('mousedown',md);window.removeEventListener('mousemove',mm);window.removeEventListener('mouseup',mu)
    window.removeEventListener('blur',cancel);window.removeEventListener('keydown',key);window.removeEventListener('selectstart',select)
    el.removeEventListener('contextmenu',menu);el.removeEventListener('click',click,true)

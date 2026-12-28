@@ -287,7 +287,7 @@ html[data-theme="dark"] .ff3Week .done{color:var(--bg)}
 .ffLiveSession .sessionBody{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px}
 .ffLiveSession .sessionBody>*{min-width:0}
 .ffLiveSession .setBar{margin:0;padding:0;gap:8px}
-.ffLiveSession .setLogger{margin:0}
+.ffLiveSession .setLogger{position:relative;margin:0}
 .ffLiveSession .stepperGrid{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .ffLiveSession .stepperGrid.single{grid-template-columns:1fr}
 .ffLiveSession .stepperField{padding:12px 7px;border:1px solid var(--line);border-radius:15px}
@@ -343,8 +343,16 @@ html[data-theme="dark"] .ffLiveSession .controls.mainControls.single .doneAction
 .ffDragBlock{position:relative;padding:0!important;border-left:0!important}
 .ffDragBlock.grouped .ffDragInner{border-left:3px solid var(--accent);padding-left:3px}
 .ffDragInner{position:relative;background:var(--surface);transition:transform .16s ease;min-width:0}
-.ffDragBlock.movable,.ffDragBlock.movable .stepMain{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
-.ffDragGrip{flex:none;color:var(--muted);opacity:.55}
+.ffDragList .stepRow.withGrip{grid-template-columns:minmax(0,1fr) 44px 44px}
+.ffDragList .withGrip .stepMain{min-width:0;gap:6px;padding-right:0;overflow-wrap:anywhere}
+.ffDragList .stepRow .ffDragGrip,.ffDragList .ffOrderControls button{
+  grid-template-columns:1fr;place-items:center;width:44px;min-height:44px;padding:0;
+  color:var(--muted);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
+}
+.ffDragList .ffOrderControls button,.ffDragList .stepRow .ffDragGrip[aria-expanded="true"]{
+  color:var(--accent-strong);background:var(--accent-soft);border-radius:12px;border:0;cursor:pointer
+}
+.ffDragList .ffOrderControls button:disabled{opacity:.35}
 .ffDragList.dragging .ffDragInner{pointer-events:none}
 .ffDragList.dragging .ffDragBlock.lifted{background:var(--accent-soft);border-radius:12px;outline:1px dashed var(--accent);outline-offset:-2px}
 .ffDragBlock.lifted .ffDragInner{opacity:0}
@@ -530,13 +538,13 @@ html[data-theme="dark"] .ffDragGhost{background:#2b382f;color:#f4faf4;border-col
   #root:has(.ff3App) {height:100dvh;background:var(--bg)}
   .app.ff3App.withTabbar {
     min-height:0;height:calc(100dvh - 82px - env(safe-area-inset-bottom));
-    overflow-y:auto;scroll-padding-bottom:12px;padding-bottom:18px
+    overflow-y:auto;overscroll-behavior-y:contain;scroll-padding-bottom:12px;padding-bottom:18px
   }
   .app.ff3App.withTabbar:has(.modalOverlay,.sheetOverlay) {overflow:hidden}
   .ff3App .bottomnav.ff3Nav {
     width:min(530px,calc(100% - 16px));bottom:calc(9px + env(safe-area-inset-bottom));
     border:1px solid var(--line);border-radius:22px;padding:5px;
-    background:color-mix(in srgb,var(--surface) 96%,transparent);
+    background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;
     box-shadow:0 6px 24px #051b1424,0 1px 3px #051b140c;
   }
   .ff3App .ff3Nav button {border-radius:16px;min-height:54px}
@@ -560,6 +568,9 @@ html[data-theme="dark"] .ffDragGhost{background:#2b382f;color:#f4faf4;border-col
 @media(max-width:759px) {
   .ff3App .bottomnav.ff3Nav button.active {background:var(--ridge)!important;color:var(--ff3-bright)}
   .ff3App .sessionCard.ffLiveSession {gap:10px}
+  .ff3App :is(.ffLiveMedia,.ovList) {touch-action:pan-y pinch-zoom}
+  .ff3App .ovThumb {contain:paint}
+  .ff3App .ffLiveMedia img {-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
   .ffLiveSession .ffLiveTitle {padding:0;gap:4px}
   .ffLiveTitle .ffLiveEyebrow small {display:none}
   .ffLiveTitle h2 {font-size:clamp(23px,6vw,29px);letter-spacing:-.03em}

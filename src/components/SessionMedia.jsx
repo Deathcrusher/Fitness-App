@@ -33,9 +33,9 @@ export function ExercisePreview({step,image,person}){
   return <span className="ovThumb"><Poses step={step} single/></span>
 }
 
-export default function SessionMedia(props) {
+export default React.memo(function SessionMedia(props) {
   return <SessionMediaContent key={props.stepKey} {...props}/>
-}
+})
 function SessionMediaContent({phase,step,stepKey,imageMode,onImageMode,image,imageFocus,guide,hasAnim,badge,person}){
   const video=exerciseVideoFor(step)
   const [videoMode,setVideoMode]=useState(()=>prefersVideo(step))

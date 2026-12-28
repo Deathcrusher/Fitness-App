@@ -45,7 +45,7 @@ export function applyDrive(def, pose, t) {
   return { pose: p, extra }
 }
 
-function useAnimationTime(active, rate = 1) {
+function useAnimationTime(active, rate, player) {
   const clock = useRef(0)
   const [time, setTime] = useState(0)
   useEffect(() => {
@@ -63,11 +63,30 @@ function useAnimationTime(active, rate = 1) {
       }
       raf = requestAnimationFrame(loop)
     }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
-  }, [active, rate])
-  const reset = () => { clock.current = 0; setTime(0) }
-  return { time, reset }
+    // A scrolled-out illustration should not compete with logging a set.
+    let observer, disposed = false
+    if (typeof IntersectionObserver !== 'undefined' && player.current) {
+      observer = new IntersectionObserver(([entry]) => {
+        if (disposed) return
+        if (entry.isIntersecting && !raf) {
+          last = null
+          raf = requestAnimationFrame(loop)
+        } else if (!entry.isIntersecting) {
+          cancelAnimationFrame(raf)
+          raf = 0
+        }
+      })
+      observer.observe(player.current)
+    } else {
+      raf = requestAnimationFrame(loop)
+    }
+    return () => {
+      disposed = true
+      observer?.disconnect()
+      cancelAnimationFrame(raf)
+    }
+  }, [active, rate, player])
+  return time
 }
 
 function prefersReducedMotion() {
@@ -87,7 +106,6 @@ function Seg({ a, b, w, cls, outline }) {
       {outline && <line {...ends} strokeWidth={w + 8} className="figGap" />}
       <line {...ends} strokeWidth={w + 4} className="ffFigContour" />
       <line {...ends} strokeWidth={w} className={cls} />
-      <line {...ends} strokeWidth={Math.max(1.5, w * 0.17)} className="ffFigReflect" />
     </g>
   )
 }
@@ -242,7 +260,6 @@ function Figure({ def, j, t, extra }) {
     <g key="head" className="ffMotionHead">
       <circle cx={f1(j.head[0])} cy={f1(j.head[1])} r={LEN.headR + 2.2} className="ffFigHeadRim" />
       <circle cx={f1(j.head[0])} cy={f1(j.head[1])} r={LEN.headR} className="figHead" />
-      <circle cx={f1(j.head[0] - 3)} cy={f1(j.head[1] - 3)} r={3.2} className="ffFigHeadShine" />
     </g>
   )
   const joints = (
@@ -310,7 +327,7 @@ const guideFrames={
   tricepsOverhead:'82 -16 140 216',closePress:'40 77 179 133',weightedCrunch:'42 77 183 133',
   pullover:'14 69 210 141',reverseCrunch:'43 64 161 146',
 }
-export function FigureFrame({ moveKey, time, showCue = true, label, guide=false }) {
+export function FigureFrame({ moveKey, time, showCue = true, label, guide=false, graphicRef }) {
   const def = MOVES[moveKey]
   if (!def) return null
   const s = sample(def, time)
@@ -330,7 +347,7 @@ export function FigureFrame({ moveKey, time, showCue = true, label, guide=false 
         <span className="ffMotionEdition"><i /> {def.view === 'front' ? 'Vorderansicht' : 'Seitenansicht'}</span>
         <span className="ffMotionFocus">{figureFocus(moveKey, def)}</span>
       </div>}
-      <svg viewBox={guide&&guideFrames[moveKey]||frame} role="img" aria-label={label || `Bewegungsanimation ${moveKey}`}>
+      <svg ref={graphicRef} viewBox={guide&&guideFrames[moveKey]||frame} role="img" aria-label={label || `Bewegungsanimation ${moveKey}`}>
 
         <line x1={14} y1={GROUND + 3} x2={VB_W - 14} y2={GROUND + 3} className="figGround" />
         <ellipse cx={f1(lying ? 150 : j.hip[0])} cy={GROUND + 2} rx={f1(shadowRx)} ry={4} className="figShadow" />
@@ -346,17 +363,24 @@ export function FigureFrame({ moveKey, time, showCue = true, label, guide=false 
   )
 }
 
+// Update the moving figure without rebuilding the controls on every frame.
+function AnimatedFigure({moveKey, label, paused, speed}) {
+  const graphic = useRef(null)
+  const time = useAnimationTime(!paused, speed, graphic)
+  return <FigureFrame moveKey={moveKey} time={time} label={label} graphicRef={graphic} />
+}
+
 export default function ExerciseFigure({ step, label }) {
   const moveKey = moveFor(step)
   const def = moveKey ? MOVES[moveKey] : null
   const [paused, setPaused] = useState(prefersReducedMotion)
   const [speed, setSpeed] = useState(1)
-  const { time, reset } = useAnimationTime(Boolean(def) && !paused, speed)
+  const [cycle, setCycle] = useState(0)
   if (!def) return null
   const changeSpeed = () => setSpeed((value) => value === 1 ? 0.75 : value === 0.75 ? 0.5 : 1)
   return (
     <div className="ffMotionPlayer">
-      <FigureFrame moveKey={moveKey} time={time} label={label} />
+      <AnimatedFigure key={moveKey+':'+cycle} moveKey={moveKey} label={label} paused={paused} speed={speed} />
       <div className="ffMotionControls" role="group" aria-label="Bewegungsanimation steuern">
         <span className="ffMotionLegend"><i /> Aktive Bereiche</span>
         <div className="ffMotionButtons">
@@ -367,7 +391,7 @@ export default function ExerciseFigure({ step, label }) {
           <button type="button" onClick={changeSpeed} aria-label={`Animationstempo ändern, derzeit ${speed}fach`}>
             <Gauge size={15} /> <span>{String(speed).replace('.', ',')}×</span>
           </button>
-          <button type="button" onClick={reset} aria-label="Animationszyklus zurücksetzen" title="Animation neu starten"><RotateCcw size={16} /></button>
+          <button type="button" onClick={() => setCycle(value => value + 1)} aria-label="Animationszyklus zurücksetzen" title="Animation neu starten"><RotateCcw size={16} /></button>
         </div>
       </div>
     </div>

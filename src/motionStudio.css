@@ -3,6 +3,7 @@
  * use the same rig; only presentation changes. Historical data stays untouched.
  */
 .ffMotionPlayer {
+  contain: layout paint;
   display: block;
   width: 100%;
   min-width: 0;
@@ -47,7 +48,6 @@
 .ffMotionScene .figShadow { fill: rgba(1, 12, 9, .48); }
 .ffMotionScene .figGap { stroke: #0b1c14; }
 .ffFigContour { stroke: #152d22; stroke-linecap: round; stroke-linejoin: round; }
-.ffFigReflect { stroke: rgba(246, 255, 247, .26); stroke-linecap: round; mix-blend-mode: screen; }
 .ffMotionScene .figInk { stroke: var(--fig-ink); filter: drop-shadow(0 0 1px rgba(213,247,224,.2)); }
 .ffMotionScene .figFar { stroke: var(--fig-far); }
 .ffMotionScene .figWork { stroke: var(--fig-work); filter: drop-shadow(0 0 5px rgba(175, 255, 111, .44)); }
@@ -55,7 +55,6 @@
 .ffMotionScene .figWorkFill { fill: var(--fig-work); filter: drop-shadow(0 0 4px rgba(176, 255, 114, .55)); }
 .ffMotionScene .figHead { fill: #b7d3c4; }
 .ffFigHeadRim { fill: #183f2d; stroke: #8cb9a0; stroke-width: 1.2; }
-.ffFigHeadShine { fill: rgba(255,255,255,.27); }
 .ffFigJoints circle { fill: #233b2d; stroke: rgba(241,255,230,.59); stroke-width: 1.5; }
 .ffMotionScene .figBell { fill: #a6c7b6; }
 .ffMotionScene .figBellCore { fill: #35513e; }
@@ -154,7 +153,6 @@
 .ffMotionPlayer .ffMotionLegend {font-size:11px}
 .ffMotionScene {--fig-work:var(--ff3-bright,#c6ff83)}
 .ffMotionScene .figWork,.ffMotionScene .figInk,.ffMotionScene .figWorkFill {filter:none}
-.ffMotionScene .ffFigReflect,.ffMotionScene .ffFigHeadShine {display:none}
 .ffMotionScene .ffFigContour,.ffMotionScene .figGap {stroke:#102625}
 .ffMotionScene .ffFigJoints circle {fill:#102625;stroke:#fff9;stroke-width:1}
 .ffMotionPlayer .ffMotionCycle>span,.ffMotionLegend i {background:var(--ff3-bright)}
