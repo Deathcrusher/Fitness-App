@@ -68,6 +68,7 @@ export function musclesOf(step) {
   if (type && !['lower', 'upper', 'core'].includes(type)) return {}
   // Match forearm-specific variants BEFORE the generic /curl/ rule.
   const name = String(step.name || '')
+  if (step.gripCue || /^(Handtrainer schließen|Finger spreizen mit Band|Griffring zusammendrücken|Fingertrainer mit Federn)$/i.test(name)) return { forearms: 1 }
   if (/reverse[ -]?curls?|reverse[ -]?curlen/i.test(name)) return MOVE_MUSCLES.reverseCurl
   if (/wrist[ -]?curls?|handgelenks?curls?|unterarmcurls?/i.test(name)) return MOVE_MUSCLES.wristCurl
   if (/wadenheben|calf[ -]?raise/i.test(name)) return MOVE_MUSCLES.calfRaise

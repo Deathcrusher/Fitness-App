@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { Hand } from 'lucide-react'
 import ExerciseFigure, { animationFor, FigureFrame, MOVES } from './ExerciseFigure'
 import ExerciseDemo from './ExerciseDemo'
 import { exerciseVideoFor, prefersVideo } from '../lib/exerciseVideos'
@@ -29,11 +30,20 @@ function Poses({step, single=false}){
 
 export function ExercisePreview({step,image,person}){
   const [failed,fail]=useState(null)
+  if(step.gripCue)return <span className="ovThumb"><Hand aria-hidden="true"/></span>
   if(image&&image!==failed)return <img src={image} alt="" style={photoStyle(step,person)} onError={()=>fail(image)} loading="lazy" decoding="async"/>
   return <span className="ovThumb"><Poses step={step} single/></span>
 }
 
 export default function SessionMedia(props) {
+  if (props.step.gripCue) return props.phase === 'work' ? (
+    <div className="ffLiveMedia">
+      <Hand size={32} aria-hidden="true" />
+      <strong>{props.step.gripCue}</strong>
+      <p className="exerciseText">{props.step.detail}</p>
+      <small>Beide Hände trainieren. Die niedrigere Wiederholungszahl eintragen.</small>
+    </div>
+  ) : null
   return <SessionMediaContent key={props.stepKey} {...props}/>
 }
 function SessionMediaContent({phase,step,stepKey,imageMode,onImageMode,image,imageFocus,guide,hasAnim,badge,person}){
