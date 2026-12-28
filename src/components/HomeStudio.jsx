@@ -1,9 +1,11 @@
 import React, { useState } from 'react'
-import { ArrowUpRight,CalendarCheck2,Clock3,Dumbbell,Play,Utensils,Check,ChevronRight,HeartPulse,Sparkles } from 'lucide-react'
+import { ArrowUpRight,CalendarCheck2,Clock3,Dumbbell,Play,Utensils,Check,ChevronRight,HeartPulse,Sparkles,ChevronDown,Moon,Activity } from 'lucide-react'
 import { goalFor,isMaintenance } from '../lib/fitnessGoals'
 import { estimateMinutes } from '../lib/logStore'
 import { localDate,shiftDate } from '../lib/nutrition'
-import { NutritionMeters } from './Nutrition'
+import WeeklyPlanner from './WeeklyPlanner'
+import { daySummary } from '../lib/daySummary'
+import './today.css'
 import { SMART_MODES, buildSmartPlan } from '../lib/smartTraining'
 import { builtinPlans } from '../lib/plans'
 
@@ -29,43 +31,102 @@ function SmartCoach({ context, onSmart, pauseSeconds, history }) {
  </article>
 }
 
-export default function HomeStudio({owner,ownerName,programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,weeklyPanel}){
- const profile=goalFor(owner,programId),today=localDate(),monday=shiftDate(today,-((new Date().getDay()+6)%7)),dates=new Set(history.map(e=>e.date))
+const labels={active:'Training läuft',done:'Heute trainiert',rest:'Heute ist Ruhetag',training:'Nächstes Training',finished:'Wochenplan'}
+const fmt=n=>n.toLocaleString('de-AT',{maximumFractionDigits:1})
+function Fuel({sum,goals,onOpen}){
+ return <button type="button" className="ff3Panel todayFuel" onClick={onOpen} title="Tagebuch öffnen">
+  <span className="todayHeading"><Utensils size={18}/>Ernährung heute<ChevronRight size={18}/></span>
+  <span className="todayMacros">
+   {[['kcal','Kalorien','kcal'],['protein','Protein','g']].map(([key,title,unit])=>{
+     const value=sum[key]||0,target=Number(goals?.[key]),diff=Math.round((target-value)*10)/10
+     return <span key={key}>
+       <small>{title}</small>
+       <strong>{fmt(value)} <small>{unit}</small></strong>
+       {target>0 ? <>
+        <span className="fuelLine"><i style={{width:Math.min(100,value/target*100)+'%'}}/></span>
+        <span>{diff===0?'Ziel erreicht':fmt(Math.abs(diff))+' '+unit+(diff>0?' offen':' darüber')}</span>
+       </> : <span>Kein Tagesziel</span>}
+     </span>
+   })}
+  </span>
+ </button>
+}
+
+function DayCard({summary,workout,owner,history,pauseSeconds,today,onOpen,weekly}){
+ const {state,date,optional}=summary
+ const rest=state==='rest'||state==='finished'||state==='done'
+ const active=state==='active'
+ const work=workout?.steps.filter(s=>!['warmup','recovery'].includes(s.type))||[]
+ const when=date===today?'Heute':date===shiftDate(today,1)?'Morgen':date&&new Date(date+'T12:00:00').toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'short'})
+ const name=workout?.focus||workout?.title
+ const closed=weekly?.remaining===0 || (weekly?.flex && weekly.completed.length>0)
+ return <article className={'ff3Hero ff4Workout todayHero'+(rest?' isRest':'')}>
+   <div className="skyline" aria-hidden="true"><i/><b/><span/></div>
+   <div className="todayState">{rest?<Moon size={16}/>:<Dumbbell size={16}/>}{labels[state]}</div>
+   <div className="ff4HeroCopy">
+    {workout&&<small>{active?workout.title:(optional?'Optional · ':'')+(weekly?.enabled?'Einheit '+(weekly.completed.length+1):'Vorschlag')+' · '+when}</small>}
+    <h2>{workout?name:closed?'Wochenziel erreicht':'Zeit für Erholung'}</h2>
+    {!workout&&<p>{closed?'Am Montag beginnt die nächste Trainingswoche.':'Diese Woche passt keine weitere Einheit mit einem Ruhetag dazwischen in den Plan.'}</p>}
+   </div>
+   {workout&&<>
+    <div className="ff3HeroMeta"><span><Clock3 size={16}/>ca. {estimateMinutes(workout.steps,pauseSeconds,history,owner)} Min.</span><span><Dumbbell size={16}/>{work.length} Übungen</span></div>
+    {!active&&<details className="todayExercises" key={name}>
+     <summary><span>{work.length?work.slice(0,2).map(s=>s.name).join(' · '):'Ablauf ansehen'}{work.length>2?' +'+(work.length-2):''}</span><ChevronDown size={17}/></summary>
+     <ol>{workout.steps.map((s,i)=><li key={i}><span>{s.name}{s.optional?' (optional)':''}</span><b>{s.reps}</b></li>)}</ol>
+    </details>}
+    <button onClick={onOpen} className="ff3HeroButton">{active||date===today?<Play size={18} fill="currentColor"/>:<CalendarCheck2 size={18}/>}
+      {active?'Training fortsetzen':date===today?'Training öffnen':'Vorschau öffnen'}<ArrowUpRight size={21}/></button>
+   </>}
+ </article>
+}
+
+function Recovery({summary,balance,minutes}){
+ const {recovering,gaps,weekStarted}=summary
+ return <article className="ff3Panel todayRecovery">
+   <h2 className="todayHeading"><Activity size={19}/>Belastung & Erholung</h2>
+   <div><small>In Erholung · geschätzt</small>
+    {recovering.length>0?<p>{recovering.join(' · ')}</p>:<p>Keine Muskelgruppe als belastet markiert.</p>}
+   </div>
+   {balance?<div><small>Abnehmen &amp; Kraft erhalten</small><p>{minutes} Minuten Bewegung diese Woche</p></div>:
+     <div><small>Diese Woche</small><p>{!weekStarted?'Noch keine Kraftsätze erfasst.':gaps.length?'Bisher wenig trainiert · '+gaps.join(' · '):'Keine weiteren Muskelgruppen unter dem Vergleichswert.'}</p></div>}
+   <details><summary>Wie wird das geschätzt?</summary>
+    <p>FitFlow zählt die Tage seit dem letzten erfassten Training je Muskel. Viele oder als hart markierte Sätze verlängern die Schätzung. Auch heute gemeldeter Muskelkater zählt. Die Anzeige misst keine Trainingsbereitschaft.</p>
+    {!balance&&<p>Ab Montag zählt FitFlow die erfassten Sätze im Vergleich zum Grundplan. Bei weniger geplanten Einheiten sinkt der Vergleichswert. Die Liste zeigt bis zu drei Muskelgruppen außerhalb der Erholungsphase.</p>}
+   </details>
+ </article>
+}
+
+export default function HomeStudio({owner,ownerName,ownerOf=()=>owner,log={},programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,nextSessions,onTarget,onPrepare}){
+ const profile=goalFor(owner,programId),today=weekly?.today||localDate(),monday=weekly?.monday||shiftDate(today,-((new Date().getDay()+6)%7)),dates=new Set(history.map(e=>e.date))
  const balance=isMaintenance(owner), HeroIcon=balance?HeartPulse:Dumbbell
  const displayCount=weekly?.enabled?weekly.completed.length:weekCount, displayGoal=weekly?.enabled?weekly.goal:goal
  const progress=displayGoal>0?Math.max(0,Math.min(1,displayCount/displayGoal)):0
-
- return <section className="ff3Page ff3Home">
+ const minutes=Math.round(history.filter(e=>e.date>=monday&&e.date<=today).reduce((sum,e)=>sum+(Number(e.durationSec)||0),0)/60)
+ function renderToday({next,open,planner}={}){
+  const summary=daySummary({today,weekly,builtin:plan.builtin,active,next,history,owner,ownerOf,log})
+  const adaptive=weekly?.enabled&&!active
+  return <section className="ff3Page ff3Home">
   <header className="ff3SectionTitle ff4Welcome">
-   <div><span className="ff3Kicker">{new Date().toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'long'})}</span><h1>Hallo, {ownerName}</h1></div>
+   <div><span className="ff3Kicker">{new Date(today+'T12:00:00').toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'long'})}</span><h1>Hallo, {ownerName}</h1></div>
    <button className="ff4ProfileTag" onClick={onPrograms} disabled={active}><HeroIcon size={17}/><span>{profile.title}</span><ChevronRight size={14}/></button>
   </header>
   <div className="dayPlan">
-  {(!weekly?.enabled || active) && <article className="ff3Hero ff4Workout">
-   <div className="skyline" aria-hidden="true"><i/><b/><span/></div>
-   <div className="ff4HeroCopy">
-    <small>{active?'Training läuft':plan.builtin?'Grundtraining':plan.name} · {day.title}</small>
-    <h2>{day.focus}</h2>
-   </div>
-   <div className="ff3HeroMeta"><span><Clock3 size={17}/> ca. {estimateMinutes(day.steps,pauseSeconds,history,owner)} Min.</span><span><Dumbbell size={17}/> {day.steps.filter(s=>s.type!=='warmup'&&s.type!=='recovery').length} Übungen</span></div>
-   <button onClick={onTraining} className="ff3HeroButton"><span className="ff4Play"><Play size={18} fill="currentColor"/></span>{active?'Training fortsetzen':'Training öffnen'}<ArrowUpRight size={23}/></button>
-  </article>}
-  {weeklyPanel}
-  {!active && smart && <SmartCoach key={owner+':'+today} context={smart} onSmart={onSmart} pauseSeconds={pauseSeconds} history={history}/>}
-  {!active && plan.smartFor && <button className="ff3TextButton" onClick={onRegular}>Zum Grundtraining zurück <ChevronRight size={17}/></button>}
+   <DayCard summary={summary} workout={adaptive?next?.days[0]:day} owner={owner} history={history} pauseSeconds={pauseSeconds} today={today} onOpen={adaptive?open:onTraining} weekly={weekly}/>
+   {active?nextSessions:planner}
+   {!active && smart && <SmartCoach key={owner+':'+today} context={smart} onSmart={onSmart} pauseSeconds={pauseSeconds} history={history}/>}
+   {!active && plan.smartFor && <button className="ff3TextButton" onClick={onRegular}>Zum Grundtraining zurück <ChevronRight size={17}/></button>}
   </div>
   <div className="dayStats">
-  {balance && <article className="ff3Panel ff4NutritionCard">
-    <div className="ff3PanelHead"><div><span className="ff3Kicker">Dein Ziel</span><h2>Abnehmen & Kraft erhalten</h2></div><span className="ff4PanelIcon"><HeartPulse size={22}/></span></div>
-    <p className="ff3Note">Diese Woche hast du {Math.round(history.filter(e=>e.date>=monday && e.date<=today).reduce((sum,e)=>sum+(Number(e.durationSec)||0),0)/60)} Minuten trainiert.</p>
-  </article>}
-  
+   <Fuel sum={nutrition} goals={goals} onOpen={onNutrition}/>
+   <Recovery summary={summary} balance={balance} minutes={minutes}/>
   <article className="ff3Panel ff4Rhythm">
    <div className="ff4WeekHead"><div><h2>Diese Woche</h2><p className="ff3Note">{displayCount} {displayCount===1?'Training':'Trainings'} abgeschlossen</p></div><div className="ff4WeekRing" aria-label={displayCount+' von '+displayGoal+' Trainings'}><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" className="ff4RingTrack"/><circle cx="40" cy="40" r="34" className="ff4RingValue" pathLength="100" strokeDasharray={progress*100+' 100'} transform="rotate(-90 40 40)"/></svg><strong>{displayCount}<small>/{displayGoal}</small></strong></div></div>
    <div className="ff3Week">{['Mo','Di','Mi','Do','Fr','Sa','So'].map((d,i)=>{const date=shiftDate(monday,i),done=dates.has(date);return <div key={d}><small>{d}</small><span className={(done?'done ':'')+(date===today?'today':'')} aria-label={date+(done?' Training absolviert':'')}>{done?<Check size={17}/>:Number(date.slice(-2))}</span></div>})}</div>
    <button className="ff3TextButton" onClick={onProgress}><CalendarCheck2 size={17}/> Fortschritt ansehen<ChevronRight size={17}/></button>
   </article>
-  <article className="ff3Panel ff4NutritionCard"><div className="ff3PanelHead"><div><h2>Ernährung heute</h2></div><span className="ff4PanelIcon"><Utensils size={20}/></span></div><NutritionMeters sum={nutrition} goals={goals}/><button className="ff3TextButton" onClick={onNutrition}>Tagebuch öffnen <ChevronRight size={17}/></button></article>
   </div>
  </section>
+ }
+ if(active||!weekly)return renderToday()
+ return <WeeklyPlanner context={weekly} prepared={plan} onTarget={onTarget} onPrepare={onPrepare} history={history} pauseSeconds={pauseSeconds} renderToday={renderToday}/>
 }

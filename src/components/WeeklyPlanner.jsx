@@ -41,14 +41,19 @@ export function NextSessions({context,plan,history,pauseSeconds}) {
   </section>
 }
 
-export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,pauseSeconds}){
-  const [chosen,setChosen]=useState('')
+export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,pauseSeconds,renderToday,prepared}){
+  const meta=prepared?.weeklyFor
+  const matching=meta && meta.owner===c.owner && meta.week===c.monday && meta.slot===c.completed.length+1 &&
+    meta.target===c.target && Boolean(meta.flex)===c.flex && meta.date>=c.suggested && meta.date<=c.sunday
+  const initial=matching ? prepared.days[0].steps : []
+  const [chosen,setChosen]=useState(matching ? meta.date : '')
   const balance=c.owner==='connie'
-  const [cardio,setCardio]=useState('hoop')
-  const [extras,setExtras]=useState([])
+  const [cardio,setCardio]=useState(initial.at(-1)?.move==='bike'?'bike':'hoop')
+  const [extras,setExtras]=useState(()=>c.flex ? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : [])
   const date=chosen>=c.suggested&&chosen<=c.sunday?chosen:c.suggested
   const plans=previewWeek({...c,extras,cardio},builtinPlans[c.owner],date)
-  return <details className="planner" open={c.enabled}>
+  const open=()=>onPrepare(date,extras,cardio)
+  const planner=<details className="planner" open={c.enabled&&!renderToday}>
     <summary><CalendarDays size={20}/>Wochenplan {c.enabled?'':'anpassen'}<small>{c.flex?'Flex':c.target+'×'}</small><ChevronDown size={18}/></summary>
     <div className="plannerBody">
       <strong>Wie oft trainierst du diese Woche?</strong>
@@ -81,8 +86,9 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
           <p className="ff3Note">{balance?'Einheit aufklappen für alle Übungen inklusive Aufwärmen.':'Kurzhanteln & Körpergewicht · 3 Sätze je Übung. Die Vorschau zeigt deine letzten Leistungen und Satzpausen.'}</p>
           {plans.map((p,i)=><Slot key={p.id} plan={p} projected={i>0} history={history} pauseSeconds={pauseSeconds}/>)}
           {!c.flex && plans.length<c.remaining && <p role="status">Ab diesem Datum passen mit einem Erholungstag dazwischen nur {plans.length} von {c.remaining} offenen Einheiten in diese Woche.</p>}
-          {plans.length>0 && <button className="ff3HeroButton" onClick={()=>onPrepare(date,extras,cardio)}><span className="ff4Play"><Sparkles size={18}/></span>Einheit {plans[0].weeklyFor.slot} öffnen</button>}
+          {plans.length>0 && <button className="ff3HeroButton" onClick={open}><span className="ff4Play"><Sparkles size={18}/></span>Einheit {plans[0].weeklyFor.slot} öffnen</button>}
         </>}
     </div>
   </details>
+  return renderToday ? renderToday({next:plans[0],open,planner}) : planner
 }

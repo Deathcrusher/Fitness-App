@@ -1,0 +1,51 @@
+.ff3App .ff3Home .todayHero {
+  grid-template-columns:minmax(0,1fr);
+  padding:102px clamp(16px,4vw,25px) 17px;
+  gap:12px;
+}
+.todayHero .skyline {height:98px}
+.todayHero.isRest .skyline {
+  background:radial-gradient(circle at 54% 17%,#fff 0 1px,transparent 1.5px),
+    radial-gradient(circle at 65% 32%,#fffc 0 1px,transparent 1.5px),
+    radial-gradient(circle at 91% 19%,#fffc 0 1px,transparent 1.5px),
+    linear-gradient(165deg,#172e4a,#6590a4 58%,#ffcfad);
+}
+.todayHero.isRest .skyline::before {background:#fff8df;box-shadow:0 0 22px 7px #f4e3ba55}
+.todayState {
+  position:absolute;top:15px;left:16px;display:flex;align-items:center;gap:7px;
+  padding:8px 12px;color:#fff;background:var(--ridge);font-size:14px;font-weight:650;border-radius:20px;
+}
+.todayState svg,.todayExercises svg {color:var(--ff3-bright);flex:none}
+.todayHero .ff4HeroCopy p {margin-top:9px}
+.todayHero .ff3HeroMeta {gap:12px;font-size:13px;color:#e3eae6}
+.todayExercises {border-top:1px solid #ffffff25;margin-bottom:-8px}
+.todayExercises summary {list-style:none;display:flex;gap:6px;justify-content:space-between;align-items:center;font-size:13px;line-height:1.45;cursor:pointer;min-height:44px}
+.todayExercises summary::-webkit-details-marker {display:none}
+.todayExercises[open] svg {transform:rotate(180deg)}
+.todayExercises ol {padding:0;margin:0 0 12px;list-style:none}
+.todayExercises li {display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:1.45;border-top:1px solid #ffffff1f;padding:8px 0}
+.todayExercises li b {color:var(--ff3-bright);font-weight:550;flex:none;max-width:45%;text-align:right}
+.todayExercises li,.todayExercises summary {overflow-wrap:anywhere}
+.ff3App .ff3Home .todayHeading {display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:-.03em;font-weight:710;margin:0}
+.todayHeading svg {color:var(--accent-strong)}
+.todayFuel .todayHeading svg:last-child {margin-left:auto}
+.todayFuel {cursor:pointer;text-align:left;width:100%;font:inherit;color:var(--ink)}
+.todayMacros {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.todayMacros>span {display:grid;gap:5px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.todayMacros small,.todayRecovery small {font-size:13px;font-weight:550;color:var(--muted)}
+.todayMacros strong {font-weight:710;font-size:24px;letter-spacing:-.04em}
+.todayMacros strong small {letter-spacing:0}
+.todayMacros .fuelLine {height:6px;border-radius:8px;background:var(--surface-3);margin:2px 0;overflow:hidden}
+.todayMacros .fuelLine i {display:block;background:var(--accent);height:100%;border-radius:8px}
+.todayMacros>span:first-child .fuelLine i {background:#d39240}
+.todayRecovery p {margin:3px 0 0;font-size:14px;line-height:1.45}
+.todayRecovery details {color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:10px}
+.todayRecovery summary {cursor:pointer;color:var(--accent-strong);font-weight:650;padding:4px 0}
+@media (max-width:759px) {
+  .ff3App .ff3Home {grid-template-columns:minmax(0,1fr);gap:12px}
+  .ff3Home .dayPlan,.ff3Home .dayStats {display:contents}
+  .ff3Home .ff4Welcome {order:-4}
+  .ff3Home .todayHero {order:-3}
+  .ff3Home .todayFuel {order:-2}
+  .ff3Home .todayRecovery {order:-1}
+}

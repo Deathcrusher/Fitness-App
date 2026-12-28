@@ -83,7 +83,7 @@ import { orderedIndices, orderSignature, moveSessionBlock } from './lib/sessionO
 import HomeStudio from './components/HomeStudio'
 import Nutrition from './components/Nutrition'
 import MoreStudio from './components/MoreStudio'
-import { JOURNAL, NUTRITION_KEY, NUTRITION_GOALS_KEY, readNutrition, dailyMeals, totals, saveMeal, removeMeal, localDate } from './lib/nutrition'
+import { JOURNAL, NUTRITION_KEY, NUTRITION_GOALS_KEY, readNutrition, dailyMeals, totals, saveMeal, removeMeal } from './lib/nutrition'
 import { ENERGY_ID, ENERGY_MODES, energyPlan, workSecondsFor } from './lib/energyPlan'
 import { CORE_SPECIAL_ID, coreSpecial } from './lib/coreSpecial'
 import { nextDueDay } from './lib/schedule'
@@ -304,7 +304,18 @@ export default function App() {
     [history, customPlans, currentOwner])
   const maintenance = isMaintenance(currentOwner)
   const lastWorkout = personalHistory[personalHistory.length - 1]
-  const today = dateKey()
+  const [today,setToday] = useState(()=>dateKey())
+  useEffect(()=>{
+    const refresh=()=>setToday(dateKey())
+    const midnight=new Date()
+    midnight.setHours(24,0,0,0)
+    const timer=window.setTimeout(refresh,Math.max(1,midnight.getTime()-Date.now()+50))
+    document.addEventListener('visibilitychange',refresh)
+    return ()=>{
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange',refresh)
+    }
+  },[today])
   const finishEntry = tab==='training' ? personalHistory.find(e=>e.key===today+':'+sessionKey) : lastWorkout
   const cardioPanel = !activeWorkout && finishEntry?.date===today && finishEntry.owner===currentOwner && finishEntry.key && (
     <CardioFinish key={finishEntry.key} entry={finishEntry} onSave={seconds=>{
@@ -971,7 +982,19 @@ export default function App() {
       {view === 'train' ? (
         <>
           {tab === 'heute' && cardioPanel}
-          {tab === 'heute' && <HomeStudio owner={currentOwner} ownerName={ownerName} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day} history={personalHistory} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds} nutrition={totals(dailyMeals(nutrition,currentOwner,localDate()))} goals={nutritionGoals[currentOwner]} active={activeWorkout} onTraining={()=>{if(!activeWorkout && dueDay!==dayIndex)selectDay(dueDay);showSession()}} onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms} weekly={weekly} weeklyPanel={activeWorkout ? nextSessions : weekly ? <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/> : null} smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}/>}
+          {tab === 'heute' && <HomeStudio
+            key={currentOwner+today} owner={currentOwner} ownerName={ownerName} ownerOf={ownerOf}
+            programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day}
+            history={personalHistory} log={log} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds}
+            nutrition={totals(dailyMeals(nutrition,currentOwner,today))} goals={nutritionGoals[currentOwner]}
+            active={activeWorkout} onTraining={()=>{
+              if(!activeWorkout && (dueDay!==dayIndex || phase==='done'))selectDay(dueDay)
+              showSession()
+            }}
+            onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms}
+            smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}
+            weekly={weekly} nextSessions={nextSessions} onTarget={changeWeekTarget} onPrepare={openWeekly}
+          />}
           {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
 
@@ -980,7 +1003,7 @@ export default function App() {
             person={person}
             owner={currentOwner}
             builtinEntries={builtinEntries}
-            planner={weekly && <WeeklyPlanner key={currentOwner+weekly.monday} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
+            planner={weekly && <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
             showProfiles={false}
             customEntries={customEntries}
             dayIndex={dayIndex}
