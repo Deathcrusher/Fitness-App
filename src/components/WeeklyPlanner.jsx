@@ -4,8 +4,29 @@ import { estimateMinutes } from '../lib/logStore'
 import { previewWeek } from '../lib/weeklyTraining'
 import { builtinPlans } from '../lib/plans'
 import { plannedSets } from '../lib/muscles'
+import { liftName } from '../lib/dumbbellWeek'
 
 const shortDate = date => new Date(date+'T12:00:00').toLocaleDateString('de-AT', {weekday:'short',day:'numeric',month:'numeric'})
+
+function WeekComparison({context,plans}) {
+  const work=steps=>steps.filter(s=>['lower','upper','core'].includes(s.type))
+  const base=new Set(builtinPlans.rene.days.flatMap(d=>work(d.steps).map(s=>liftName(s.name))))
+  const done=new Set(Object.entries(context.lastLift).filter(([,date])=>date>=context.monday).map(([name])=>name))
+  const planned=plans.flatMap(p=>work(p.days[0].steps))
+  const covered=new Set([...done,...planned.map(s=>liftName(s.name))])
+  const missing=[...base].filter(name=>!covered.has(name))
+  const total=planned.reduce((n,s)=>n+plannedSets(s),0)
+  const bonus=context.flex && plans.some(p=>p.weeklyFor.slot===2)
+  return <details className="weekComparison">
+    <summary><span>Vergleich mit A/B/C<small>{base.size-missing.length} von {base.size} Übungen · {total} Sätze {bonus?'inkl. Bonus':'geplant'}</small></span><ChevronDown size={18}/></summary>
+    <p>Jede Übung zählt einmal, ob schon erledigt oder noch geplant. Die Sätze beziehen sich auf die Vorschau{bonus?', einschließlich der freiwilligen Einheit':''}.</p>
+    {missing.length ? <>
+      <strong>Diese Woche nicht eingeplant</strong>
+      <ul>{missing.map(name=><li key={name}>{name}</li>)}</ul>
+      <p>Für die Auswahl ähnlicher Übungen schaut FitFlow 14 Tage zurück. Länger pausierte Varianten kommen bevorzugt dran.</p>
+    </> : <p>Alle Kraft- und Bauchübungen aus dem Grundplan sind vertreten.</p>}
+  </details>
+}
 
 function Slot({plan, projected, history, pauseSeconds}) {
   const {slot, date, owner} = plan.weeklyFor
@@ -48,7 +69,7 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
   const initial=matching ? prepared.days[0].steps : []
   const initialDate=matching ? meta.date : ''
   const initialCardio=initial.at(-1)?.move==='bike'?'bike':'hoop'
-  const initialExtras=c.flex && meta?.slot===1 ? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : []
+  const initialExtras=c.flex && matching && meta.slot===1 ? meta.extras ?? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : []
   const [chosen,setChosen]=useState(initialDate)
   const balance=c.owner==='connie'
   const [cardio,setCardio]=useState(initialCardio)
@@ -68,7 +89,7 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
       <div className="segmented" style={{gridTemplateColumns:'1fr'}}>
         <button type="button" aria-pressed={c.flex} className={c.flex?'active':''} style={{height:'auto',whiteSpace:'normal',padding:'12px'}} onClick={()=>{setChosen('');onTarget('flex')}}>Flex · Heute sicher, weitere Trainingstage ungewiss</button>
       </div>
-      {balance && c.enabled && <button type="button" className="ff3TextButton" onClick={()=>onTarget(null)}>Wochenplan ausschalten</button>}
+      {c.enabled && <button type="button" className="ff3TextButton" onClick={()=>onTarget(null)}>Wochenplan ausschalten</button>}
       {c.flex ? <p>{c.completed.length ? 'Wochenziel erreicht.'+(c.remaining?' Eine zweite Einheit ist freiwillig.':'') : 'Eine volle Ganzkörpereinheit reicht für dein Wochenziel. FitFlow berücksichtigt die letzten 14 Tage.'}</p>
         : <p><strong>{c.completed.length} / {c.target} Einheiten</strong> · {c.remaining} offen</p>}
       {!c.enabled ? <p className="ff3Note">FitFlow berücksichtigt deine bisherigen Einheiten und passt nur diese Woche an.</p>
@@ -85,12 +106,13 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
           {!balance && c.flex && !c.completed.length && <div>
             <p className="ff3Note">Übungen tauschen · 30 Sätze bleiben</p>
             {['Reverse Flys','Reverse Crunches'].map(name=><label key={name} style={{display:'flex',alignItems:'center',gap:8,minHeight:44}}>
-              <input type="checkbox" style={{width:20,height:20,appearance:'auto'}} checked={extras.includes(name)} onChange={()=>setExtras(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name])}/>{name} statt {name==='Reverse Crunches'?'Plank':plans[0]?.days[0].steps.find(s=>['Bizeps-Curls','Überkopf-Trizepsstrecken'].includes(s.name))?.name || 'Armübung'}
+              <input type="checkbox" style={{width:20,height:20,appearance:'auto'}} checked={extras.includes(name)} onChange={()=>setExtras(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name])}/>{name} statt {plans[0]?.weeklyFor.swaps?.[name]}
             </label>)}
           </div>}
           <p className="ff3Note">{balance?'Einheit aufklappen für alle Übungen inklusive Aufwärmen.':'Kurzhanteln & Körpergewicht · 3 Sätze je Übung. Die Vorschau zeigt deine letzten Leistungen und Satzpausen.'}</p>
+          {!balance && plans.length>0 && <WeekComparison context={c} plans={plans}/>}
           {plans.map((p,i)=><Slot key={p.id} plan={p} projected={i>0} history={history} pauseSeconds={pauseSeconds}/>)}
-          {!c.flex && plans.length<c.remaining && <p role="status">Ab diesem Datum passen mit einem Erholungstag dazwischen nur {plans.length} von {c.remaining} offenen Einheiten in diese Woche.</p>}
+          {!c.flex && plans.length<c.remaining && <p role="status">Ab diesem Datum passen mit einem Erholungstag dazwischen nur {plans.length} von {c.remaining} offenen Einheiten in diese Woche.{!balance && ' Die Auswahl ist bereits angepasst.'}</p>}
           {plans.length>0 && <button className="ff3HeroButton" onClick={open}><span className="ff4Play"><Sparkles size={18}/></span>Einheit {plans[0].weeklyFor.slot} öffnen</button>}
         </>}
     </div>

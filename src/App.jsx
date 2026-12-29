@@ -90,6 +90,7 @@ import { ENERGY_ID, ENERGY_MODES, energyPlan, workSecondsFor } from './lib/energ
 import { CORE_SPECIAL_ID, coreSpecial } from './lib/coreSpecial'
 import { nextDueDay } from './lib/schedule'
 import { smartContext, buildSmartPlan } from './lib/smartTraining'
+import { strengthVersion } from './lib/dumbbellWeek'
 import { WEEK_PLAN_KEY, loadWeekPlans, refreshFlexPreview, weeklyContext, buildWeeklyPlan } from './lib/weeklyTraining'
 import WeeklyPlanner, { NextSessions } from './components/WeeklyPlanner'
 import { COUNTDOWN_FROM, coachEnabled, countWord, say, setCoachEnabled, unlockCoach } from './lib/coach'
@@ -363,7 +364,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab])
   const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
-  const weeklyStartBlocked = Boolean(plan.weeklyFor && (!weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.date!==today || Boolean(plan.weeklyFor.flex)!==weekly.flex || plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1))
+  const weeklyStartBlocked = Boolean(plan.weeklyFor && (
+    !weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.week!==weekly.monday ||
+    plan.weeklyFor.date!==today || today<weekly.earliest || Boolean(plan.weeklyFor.flex)!==weekly.flex ||
+    plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1 ||
+    (currentOwner==='rene' && plan.version!==strengthVersion)
+  ))
   const smart = activeWorkout || weekly?.enabled ? null : smartContext({
     owner:currentOwner, basePlan:builtinPlans[currentOwner], history:personalHistory,
     today, goal, resetRegular:weekly?.resetRegular,
@@ -556,6 +562,8 @@ export default function App() {
       volume: Math.round(volume),
       records: prs.length,
       muscles,
+      ...(currentOwner==='rene' ? {performed: steps.filter((s,i)=>['upper','lower','core'].includes(s.type) &&
+        (done[i]===true || finalLog[i]?.some(Boolean))).map(s=>s.name)} : {}),
       strengthExercises: steps.filter((s,i)=>['upper','lower','core'].includes(s.type) && done[i]===true).length,
       ...(plan.weeklyFor ? {weeklyFor:plan.weeklyFor} : {}),
       ...(plan.smartFor?.date === completedDate && steps.filter((s,i)=>['upper','lower','core'].includes(s.type) && done[i]===true).length >= 3 ? { smartFor:plan.smartFor } : {}),
@@ -637,6 +645,7 @@ export default function App() {
   }
 
   function pickStep(index) {
+    if (!activeWorkout && weeklyStartBlocked) return
     if(activeWorkout){
       if(index===stepIndex){setTab('training');setSheetStep(null)}
       else setSheetStep(index)
@@ -1348,7 +1357,7 @@ export default function App() {
           owner={currentOwner}
           log={log}
           onClose={() => setSheetStep(null)}
-          onStart={!activeWorkout && (sheetStep !== stepIndex || overview) ? () => pickStep(sheetStep) : null}
+          onStart={!activeWorkout && !weeklyStartBlocked && (sheetStep !== stepIndex || overview) ? () => pickStep(sheetStep) : null}
         />
       )}
 

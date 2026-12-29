@@ -1,6 +1,6 @@
 import { insights, readSoreness } from './muscleInsights'
 import { entriesFor } from './logStore'
-import { dumbbellWeek } from './dumbbellWeek'
+import { dumbbellWeek, liftHistory, liftName } from './dumbbellWeek'
 import { warmupSteps } from './plans'
 import { addMuscles, muscleSetsFor, musclesOf, plannedSets, MUSCLES } from './muscles'
 import { shiftDate } from './nutrition'
@@ -36,6 +36,17 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
     return e.muscles ? Object.values(e.muscles).some(v=>v>0) : (e.sets==null || e.sets>0)
   })
   const completed = [...new Set(main.map(e=>e.date))].sort()
+  // A shortened workout counts as a training day, but it does not
+  // prove that every movement in the original A/B/C slot was covered.
+  const baseDays=[...new Set(main.flatMap(e=>{
+    const i=e.programId===owner ? e.dayIndex : e.weeklyFor?.baseIndex
+    const day=basePlan.days[i]
+    if(!Number.isInteger(i) || !day) return []
+    if(Number.isInteger(e.strengthExercises) && e.strengthExercises<day.steps.filter(strength).length) return []
+    return [i]
+  }))]
+  const lastLift=owner==='rene' && enabled
+    ? liftHistory(history.filter(e=>ownerOf(e)===owner),log,basePlan,customPlans,owner,shiftDate(today,-13),today) : {}
   const actual = muscleSetsFor({history:entries,log,owner,ownerOf,from:monday,to:shiftDate(today,1)})
   const {deficits, priorities} = coverage(basePlan, target, actual)
   const last = history.filter(e=>e.date<=today && ownerOf(e)===owner && (e.muscles ? Object.values(e.muscles).some(v=>v>0) : e.sets>0)).map(e=>e.date).sort().at(-1)
@@ -64,7 +75,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   }
   const sore=owner==='rene'&&enabled?readSoreness(owner,today):{}
   const recent=owner==='rene'&&enabled?insights({history:history.filter(e=>e.date>=shiftDate(today,-3)),log,owner,ownerOf,from:today,end:today}):{}
-  return {last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
+  return {baseDays,lastLift,last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null
@@ -83,11 +94,15 @@ export function previewWeek(context, basePlan, date = context.suggested, current
     const plan = currentPlan?.id === generated.id ? currentPlan : generated
     result.push(plan)
     const actual = {...c.actual}
+    const lastLift={...c.lastLift}
+    const baseDays=[...c.baseDays]
+    if(Number.isInteger(plan.weeklyFor.baseIndex)) baseDays.push(plan.weeklyFor.baseIndex)
     for (const step of plan.days[0].steps.filter(strength)) {
+      lastLift[liftName(step.name)]=date
       addMuscles(actual, musclesOf(step), plannedSets(step))
     }
     const next = shiftDate(date, 2)
-    c = {...c, actual, ...coverage(basePlan, c.target, actual),
+    c = {...c, actual, lastLift, baseDays, ...coverage(basePlan, c.target, actual),
       completed:[...c.completed, date], remaining:c.remaining-1,
       earliest:next, suggested:next, today:date}
     date = next
