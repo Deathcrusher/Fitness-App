@@ -46,14 +46,19 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
   const matching=meta && meta.owner===c.owner && meta.week===c.monday && meta.slot===c.completed.length+1 &&
     meta.target===c.target && Boolean(meta.flex)===c.flex && meta.date>=c.suggested && meta.date<=c.sunday
   const initial=matching ? prepared.days[0].steps : []
-  const [chosen,setChosen]=useState(matching ? meta.date : '')
+  const initialDate=matching ? meta.date : ''
+  const initialCardio=initial.at(-1)?.move==='bike'?'bike':'hoop'
+  const initialExtras=c.flex && meta?.slot===1 ? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : []
+  const [chosen,setChosen]=useState(initialDate)
   const balance=c.owner==='connie'
-  const [cardio,setCardio]=useState(initial.at(-1)?.move==='bike'?'bike':'hoop')
-  const [extras,setExtras]=useState(()=>c.flex ? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : [])
+  const [cardio,setCardio]=useState(initialCardio)
+  const [extras,setExtras]=useState(initialExtras)
+  const dirty=chosen!==initialDate || cardio!==initialCardio ||
+    extras.length!==initialExtras.length || extras.some(name=>!initialExtras.includes(name))
   const date=chosen>=c.suggested&&chosen<=c.sunday?chosen:c.suggested
   const plans=previewWeek({...c,extras,cardio},builtinPlans[c.owner],date)
   const open=()=>onPrepare(date,extras,cardio)
-  const planner=<details className="planner" open={c.enabled&&!renderToday}>
+  const planner=<details className="planner" data-update-lock={dirty||undefined} open={c.enabled&&!renderToday}>
     <summary><CalendarDays size={20}/>Wochenplan {c.enabled?'':'anpassen'}<small>{c.flex?'Flex':c.target+'×'}</small><ChevronDown size={18}/></summary>
     <div className="plannerBody">
       <strong>Wie oft trainierst du diese Woche?</strong>

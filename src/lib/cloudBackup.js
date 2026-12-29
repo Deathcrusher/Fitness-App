@@ -1,6 +1,6 @@
-import { mergeFitflowData, sameFitflowData } from './cloudMerge'
+import { mergeFitflowData, sameFitflowData, LIVE_KEYS } from './cloudMerge'
 
-// Private, one-time cloud backup. The existing localStorage data is never deleted or overwritten.
+// Personal cloud snapshots are append-only. Current workouts stay device-local during live refresh.
 const API_URL = 'https://ifvlhfhyeqgodvhbdxbv.supabase.co'
 const PUBLIC_KEY = 'sb_publishable_RQvUolij_etM5fUV8_MnDg_x40yft-h'
 const AUTH_KEY = 'ffcloud-auth-v1' // Outside fitflow-* so auth tokens never enter FitFlow JSON exports.
@@ -236,6 +236,7 @@ export async function bootstrapCloudSync() {
     const auth = await validAuth()
     checkAccount(auth)
     const remote = await cloudSnapshots(auth)
+    if (currentCloudUser()?.id !== auth.user.id) return
     const local = collectFitflowData()
     // Never replace existing data wholesale. Historical lists and exercise logs are unioned.
     const merged = mergeFitflowData(local, remote.data)
@@ -247,24 +248,73 @@ export async function bootstrapCloudSync() {
       }
       publishStatus('merged', 'Cloud-Daten mit lokalen Daten zusammengeführt.')
     }
+    lastRead = {user: auth.user.id, id: remote.id}
   } catch (error) {
     publishStatus('error', 'Cloud-Abgleich beim Start fehlgeschlagen: ' + error.message)
   }
 }
 
+let lastRead = null
 let inFlight = null
+let probing = null
+
+// Apply only mergeable records. Never import another phone's active exercise,
+// timer, profile selection or UI preferences into the open app.
+function acceptSnapshot(auth, remote) {
+  if (currentCloudUser()?.id !== auth.user.id) throw new Error('Sitzung wurde beendet.')
+  checkAccount(auth)
+  const local = collectFitflowData()
+  const data = mergeFitflowData(local, remote.data)
+  for (const key of LIVE_KEYS) {
+    const value = data[key]
+    if (value == null || value === local[key]) continue
+    localStorage.setItem(key, value)
+    window.dispatchEvent(new CustomEvent('fitflow-import', {detail:{key,value}}))
+  }
+  lastRead = {user:auth.user.id, id:remote.id}
+  return data
+}
+
+// Poll only the immutable revision ID. Fetch the full snapshot on change.
+// A remote-only change must never trigger a backup of this device's preferences.
+export function checkCloudRevision() {
+  if (inFlight) return inFlight
+  if (probing) return probing
+  probing = (async()=>{
+    if (!currentCloudUser()) return
+    const auth = await validAuth()
+    checkAccount(auth)
+    const rows = await api('/rest/v1/fitflow_sync_snapshots?select=id&order=id.desc&limit=1', {token:auth.access_token})
+    if (!Array.isArray(rows)) throw new Error('Cloud-Version konnte nicht geprüft werden.')
+    const id = rows[0]?.id ?? null
+    if (currentCloudUser()?.id !== auth.user.id) return
+    if (lastRead?.user === auth.user.id && lastRead.id === id) {
+      if (cloudStatus()?.status==='error') publishStatus('merged','Cloud wieder erreichbar.')
+      return
+    }
+    const remote = await cloudSnapshots(auth)
+    acceptSnapshot(auth,remote)
+    publishStatus('merged','Neue Cloud-Daten übernommen.')
+  })().catch(error=>{
+    if (currentCloudUser()) publishStatus('error','Cloud-Abgleich fehlgeschlagen. Neuer Versuch folgt.')
+    throw error
+  }).finally(()=>{probing=null})
+  return probing
+}
+
 /** Append-only cloud backup, safe to retry; never modifies the initial backup. */
 export function syncFitflowNow() {
   if (inFlight) return inFlight
   inFlight = (async () => {
+    if (probing) await probing.catch(()=>{})
     if (!currentCloudUser()) return { skipped: true }
     try {
       const auth = await validAuth()
       checkAccount(auth)
       const remote = await cloudSnapshots(auth)
-      const data = mergeFitflowData(collectFitflowData(), remote.data)
+      const data = acceptSnapshot(auth,remote)
       if (sameFitflowData(data, remote.data)) {
-        publishStatus('saved', 'Alle vorhandenen FitFlow-Daten sind in der Cloud gesichert.')
+        publishStatus('saved', 'Cloud und Gerät sind synchronisiert.')
         return { saved: true, unchanged: true }
       }
       if(currentCloudUser()?.id!==auth.user.id)throw new Error('Sitzung wurde beendet.')
@@ -276,42 +326,49 @@ export function syncFitflowNow() {
         body: { user_id: auth.user.id, data: payload },
       })
       if (!saved?.[0]?.id) throw new Error('Cloud-Upload konnte nicht bestätigt werden.')
+      if (currentCloudUser()?.id!==auth.user.id) return {skipped:true}
+      lastRead={user:auth.user.id,id:saved[0].id}
       publishStatus('saved', 'Automatisch in Supabase gespeichert.')
       return { saved: true, revision: saved[0].id }
     } catch (error) {
-      publishStatus('error', 'Noch nicht synchronisiert: ' + error.message)
+      if (currentCloudUser()) publishStatus('error', 'Noch nicht synchronisiert: ' + error.message)
       throw error
     }
   })().finally(() => { inFlight = null })
   return inFlight
 }
 
-/** Registers a debounced auto-upload and retries after connectivity returns. */
 export function startAutomaticCloudSync() {
-  let timeout
+  let timeout, stopped=false, dirty=true
   function schedule() {
-    if (!currentCloudUser()) return
+    if (stopped || !currentCloudUser()) return
+    dirty=true
     clearTimeout(timeout)
-    timeout = setTimeout(() => { syncFitflowNow().catch(() => {}) }, 3500)
+    timeout=setTimeout(upload,1500)
   }
-  const onStorage = (event) => {
-    if (event.key?.startsWith('fitflow-')) schedule()
+  async function upload() {
+    if (stopped || !dirty || navigator.onLine===false) return
+    if (inFlight) { schedule(); return }
+    dirty=false
+    try { await syncFitflowNow() } catch { dirty=true }
   }
-  const onVisibility = () => { if (document.visibilityState === 'visible') schedule() }
-  window.addEventListener('fitflow-local-change', schedule)
-  window.addEventListener('fitflow-cloud-auth', schedule)
-  window.addEventListener('storage', onStorage)
-  window.addEventListener('online', schedule)
-  document.addEventListener('visibilitychange', onVisibility)
-  const interval = setInterval(schedule, 30000)
+  function refresh() {
+    if (stopped || document.visibilityState==='hidden' || navigator.onLine===false) return
+    if (dirty) { clearTimeout(timeout); upload() }
+    else checkCloudRevision().catch(()=>{})
+  }
+  const events=['online','focus','pageshow','fitflow-cloud-auth']
+  window.addEventListener('fitflow-local-change',schedule)
+  for(const name of events) window.addEventListener(name,refresh)
+  document.addEventListener('visibilitychange',refresh)
+  const interval=setInterval(refresh,5000)
   schedule()
-  return () => {
+  return ()=>{
+    stopped=true
     clearTimeout(timeout)
     clearInterval(interval)
-    window.removeEventListener('fitflow-local-change', schedule)
-    window.removeEventListener('fitflow-cloud-auth', schedule)
-    window.removeEventListener('storage', onStorage)
-    window.removeEventListener('online', schedule)
-    document.removeEventListener('visibilitychange', onVisibility)
+    window.removeEventListener('fitflow-local-change',schedule)
+    for(const name of events) window.removeEventListener(name,refresh)
+    document.removeEventListener('visibilitychange',refresh)
   }
 }

@@ -76,3 +76,17 @@ export function sameFitflowData(a, b) {
   const keysB = Object.keys(object(b)).sort()
   return keysA.length === keysB.length && keysA.every((key, i) => key === keysB[i] && a[key] === b[key])
 }
+
+export const LIVE_KEYS = [
+  NUTRITION_KEY, NUTRITION_GOALS_KEY, JOURNAL, 'fitflow-history-v1',
+  'fitflow-log-v1', 'fitflow-body-v1', 'fitflow-week-plan-v1',
+  'fitflow-custom-plans-v1', 'fitflow-videos-v1',
+]
+
+// A local edit may be pending in React when a network response arrives.
+export function mergeLiveValue(key, current, incoming) {
+  const local = str(current)
+  if (local === incoming) return current
+  const next = mergeFitflowData({[key]:local},{[key]:incoming})[key]
+  return next === local ? current : parse(next,current)
+}

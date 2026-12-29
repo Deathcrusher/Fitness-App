@@ -24,7 +24,9 @@ export function loadBody() {
 
 export function saveBody(body) {
   try {
-    localStorage.setItem(BODY_KEY, JSON.stringify(body))
+    const encoded = JSON.stringify(body)
+    if (localStorage.getItem(BODY_KEY) === encoded) return
+    localStorage.setItem(BODY_KEY, encoded)
     window.dispatchEvent(new Event('fitflow-local-change'))
   } catch {
     /* Speicher voll oder gesperrt */

@@ -74,6 +74,8 @@ import TimerRing from './components/TimerRing'
 import FinishSummary from './components/FinishSummary'
 import { exerciseVideoFor } from './lib/exerciseVideos'
 import SessionMedia from './components/SessionMedia'
+import { takeUpdatePosition } from './lib/appUpdates'
+import { mergeLiveValue } from './lib/cloudMerge'
 import CloudSyncIndicator from './components/CloudSyncIndicator'
 import ExerciseTechnique from './components/ExerciseTechnique'
 import ExerciseList from './components/ExerciseList'
@@ -172,9 +174,10 @@ export default function App() {
   const initialWork = workSecondsFor(initialStep, timedSeconds)
 
   const [view, setView] = useState('train')
+  const [returnTo] = useState(takeUpdatePosition)
   const [tab, setTab] = useState(() => {
     try {
-      const t = new URLSearchParams(window.location.search).get('tab')
+      const t = returnTo?.tab || new URLSearchParams(window.location.search).get('tab')
       return ['heute','training','uebungen','timer','fortschritt','ernaehrung','mehr'].includes(t) ? t : (saved.overview === false || Number(saved.stepIndex)>0 || Object.keys(saved.doneSteps||{}).length || new URLSearchParams(window.location.search).get('action')==='train' ? 'training' : 'heute')
     } catch {
       return 'heute'
@@ -197,8 +200,6 @@ export default function App() {
   const [linkTarget, setLinkTarget] = useState(null)
   const [confirmKey, setConfirmKey] = useState(null)
   const [generatorOpen, setGeneratorOpen] = useState(false)
-  const [updateInfo, setUpdateInfo] = useState(null)
-  const [updating, setUpdating] = useState(false)
   const [setIndex, setSetIndex] = useState(() => saved.overview === false ? Math.max(0,Math.floor(Number(saved.setIndex)||0)) : 0)
   const [doneSteps, setDoneSteps] = useState(() => saved.doneSteps || {})
   const [setsOverrides, setSetsOverrides] = useState(() => {
@@ -230,8 +231,25 @@ export default function App() {
   }
   const [nutrition,setNutrition] = useState(()=>readNutrition())
   const [nutritionGoals,setNutritionGoals] = useState(()=>readNutrition(NUTRITION_GOALS_KEY))
+  useEffect(()=>{
+    const setters = new Map([
+      [NUTRITION_KEY,setNutrition], [NUTRITION_GOALS_KEY,setNutritionGoals], [JOURNAL,setJournal],
+      [HISTORY_KEY,setHistory], ['fitflow-log-v1',setLog], ['fitflow-body-v1',setBody],
+      [WEEK_PLAN_KEY,setWeekPlans], [CUSTOM_KEY,setCustomPlans], [VIDEOS_KEY,setVideos],
+    ])
+    const receive = (key,value)=>{
+      if (value!=null) setters.get(key)?.(current=>mergeLiveValue(key,current,value))
+    }
+    const imported = e=>receive(e.detail.key,e.detail.value)
+    const otherTab = e=>{if(e.storageArea===localStorage)receive(e.key,e.newValue)}
+    window.addEventListener('fitflow-import', imported)
+    window.addEventListener('storage', otherTab)
+    return ()=>{
+      window.removeEventListener('fitflow-import',imported)
+      window.removeEventListener('storage',otherTab)
+    }
+  },[])
   const [newBadges, setNewBadges] = useState([])
-  const expectingRefresh = useRef(false)
   const endsAtRef = useRef(null)
 
   const wakeLockRef = useRef(null)
@@ -358,45 +376,6 @@ export default function App() {
     prefetchMedia(steps.flatMap((step) => [imageFor(step, imagePerson), movementGuideFor(step, imagePerson)]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [person, dayIndex])
-
-  useEffect(() => {
-    function onUpdate(e) { setUpdateInfo(e.detail) }
-    window.addEventListener('sw-update', onUpdate)
-    const sw = navigator.serviceWorker
-    function onCtrl() {
-      if (!expectingRefresh.current) return
-      expectingRefresh.current = false
-      window.location.reload()
-    }
-    sw?.addEventListener('controllerchange', onCtrl)
-    return () => {
-      window.removeEventListener('sw-update', onUpdate)
-      sw?.removeEventListener('controllerchange', onCtrl)
-    }
-  }, [])
-
-  async function applyUpdate() {
-    if (updating) return
-    setUpdating(true)
-
-    const registration = updateInfo?.registration
-      || await navigator.serviceWorker?.getRegistration()
-    const waiting = registration?.waiting
-
-    if (!waiting) {
-      window.location.reload()
-      return
-    }
-
-    expectingRefresh.current = true
-    waiting.postMessage('SKIP_WAITING')
-
-    // Manche Browser liefern controllerchange verzögert oder gar nicht.
-    // Der normale Reload greift dann trotzdem auf die neue index.html zu.
-    window.setTimeout(() => {
-      if (expectingRefresh.current) window.location.reload()
-    }, 2500)
-  }
 
   useEffect(() => {
     persist(STORAGE_KEY, { person, dayIndex, stepIndex, setIndex, phase, pauseSeconds, restOverride, doneSteps, setsDone, sessionLog, prs, overview, order:sessionOrder })
@@ -932,6 +911,15 @@ export default function App() {
   const customEntries = Object.entries({ ...customPlans, [ENERGY_ID]: energyPreset, [CORE_SPECIAL_ID]: coreSpecial }).filter(([, p]) => (p.owner || 'connie') === currentOwner && !p.weeklyFor)
 
   const appRef = useRef(null)
+  useEffect(()=>{
+    if (!returnTo) return
+    const id=requestAnimationFrame(()=>{
+      if (appRef.current) appRef.current.scrollTop=returnTo.top
+      window.scrollTo(0,returnTo.windowTop)
+    })
+    return ()=>cancelAnimationFrame(id)
+  },[returnTo])
+  const mayUpdate = !activeWorkout && view==='train' && tab!=='timer' && !(phase==='done' && tab==='training')
   const scrollHome = () => {
     appRef.current?.scrollTo(0,0)
     window.scrollTo(0,0)
@@ -952,7 +940,7 @@ export default function App() {
     : null
   const activeNav = view==='build' || ['timer','mehr'].includes(tab) ? 'mehr' : tab
   return (
-    <main ref={appRef} className={`app ${plan.accent} withTabbar ff3App ${maintenance?'ff3Balance':'ff3Strength'}${activeWorkout && tab==='training' && view==='train'?' ff3Focus':''}`}>
+    <main ref={appRef} data-update-tab={mayUpdate ? tab : undefined} className={`app ${plan.accent} withTabbar ff3App ${maintenance?'ff3Balance':'ff3Strength'}${activeWorkout && tab==='training' && view==='train'?' ff3Focus':''}`}>
       <nav className="topnav" aria-label="Hauptnavigation">
         <span className="brand"><BrandMark /> <span>Fit<span className="ffBrandEmphasis">Flow</span></span></span>
         <div className="topActions">
@@ -1410,14 +1398,6 @@ export default function App() {
         onGenerate={generateProgram}
       />
 
-      {updateInfo && (
-        <div className="updateBanner" role="status">
-          <span>{updating ? 'Update wird installiert …' : 'Neues FitFlow-Update verfügbar – bitte installieren.'}</span>
-          <button className="primaryAction" onClick={applyUpdate} disabled={updating}>
-            {updating ? 'Aktualisiere …' : 'Jetzt aktualisieren'}
-          </button>
-        </div>
-      )}
     </main>
   )
 }

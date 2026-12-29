@@ -144,7 +144,9 @@ export function loadHistory() {
 /** Wert sicher speichern – volle oder gesperrte Speicher werden ignoriert */
 export function persist(key, value) {
   try {
-    localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value))
+    const encoded = typeof value === 'string' ? value : JSON.stringify(value)
+    if (localStorage.getItem(key) === encoded) return
+    localStorage.setItem(key, encoded)
     window.dispatchEvent(new Event('fitflow-local-change'))
   } catch {
     /* Speicher voll oder gesperrt */

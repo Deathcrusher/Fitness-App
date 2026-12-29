@@ -50,14 +50,17 @@ function Trend({data,journal,owner,date,setDate,history,weights}){
 }
 const showWeight=x=>fmt(x.weight)+' kg'
 export default function Nutrition({owner,ownerName,data,goals={},onSave,onDelete,onGoals,journal={},record,history=[],weights=[]}){
- const [date,setDate]=useState(localDate),[editor,edit]=useState(null),[goalEdit,targets]=useState(null)
+ const [selectedDate,selectDate]=useState(null),[editor,edit]=useState(null),[goalEdit,targets]=useState(null)
  const [amount,quantity]=useState('1'),[count,servings]=useState('1'),[recipe,cook]=useState(false)
- const today=localDate(), rows=dailyMeals(data,owner,date), sum=totals(rows)
+ // Follow the local day across midnight, keeping an open entry on its original day.
+ const today=localDate(), date=editor?.date || selectedDate || today
+ const setDate=value=>selectDate(value===today?null:value)
+ const rows=dailyMeals(data,owner,date), sum=totals(rows)
  const {values,partial,complete,water}=dayStats(rows,journal,owner,date)
  const recipes=Object.values(journal).filter(e=>e.owner===owner&&e.kind==='recipe'&&!e.deleted)
  const recent=Object.values(data).filter(e=>e.owner===owner&&!e.deleted&&e.name).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))
  const favorites=[...new Map(recent.map(e=>[e.name.toLowerCase(),e]).reverse()).values()].sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,5)
- const open=(item=blank,isRecipe=false)=>{edit({...item,meal:MEALS.includes(item.meal)?item.meal:"Snack"});cook(isRecipe);quantity('1');servings(String(item.servings||1))}
+ const open=(item=blank,isRecipe=false)=>{edit({...item,date,meal:MEALS.includes(item.meal)?item.meal:"Snack"});cook(isRecipe);quantity('1');servings(String(item.servings||1))}
  const result=editor&&portion(editor,count,amount)
  const goalValid=goalEdit&&validGoals(goalEdit)
  const trained=history.filter(h=>h.date===date)
@@ -73,7 +76,7 @@ export default function Nutrition({owner,ownerName,data,goals={},onSave,onDelete
   for(const k of ['salt','addedSugar'])if(goals[k]&&values[k]>goals[k])advice.push(nutrients[k]+' liegt über deinem eingestellten Limit.')
  }
  const addWater=ml=>record({date,kind:'water',ml})
- return <section className="ff3Page ff3Nutrition diary">
+ return <section className="ff3Page ff3Nutrition diary" data-update-lock={date!==today||editor||goalEdit?true:undefined}>
  <div className="ff3SectionTitle"><div><h1>Ernährung</h1><p>{ownerName} · {trained.length?'Trainingstag':'Tagebuch'}{complete?' · Abgeschlossen':''}</p></div><button className="ff3IconButton" aria-label="Tagesziele" onClick={()=>targets({...goals})}><Target size={21}/></button></div>
  <div className="ff3DateNav"><button aria-label="Vorheriger Tag" onClick={()=>setDate(shiftDate(date,-1))}><ChevronLeft/></button><label><span>{date===today?'Heute':new Date(date+'T12:00:00').toLocaleDateString('de-AT',{weekday:'short',day:'numeric',month:'long'})}</span><input aria-label="Tagebuchdatum" type="date" value={date} max={today} onChange={e=>{if(e.target.value&&e.target.value<=today)setDate(e.target.value)}}/></label><button aria-label="Nächster Tag" disabled={date>=today} onClick={()=>setDate(shiftDate(date,1))}><ChevronRight/></button></div>
  <article className="ff3Panel ff4FoodSummary">

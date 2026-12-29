@@ -22,7 +22,9 @@ export function loadLog() {
 
 export function saveLog(log) {
   try {
-    localStorage.setItem(LOG_KEY, JSON.stringify(log))
+    const encoded = JSON.stringify(log)
+    if (localStorage.getItem(LOG_KEY) === encoded) return
+    localStorage.setItem(LOG_KEY, encoded)
     window.dispatchEvent(new Event('fitflow-local-change'))
   } catch {
     /* Speicher voll oder gesperrt */
