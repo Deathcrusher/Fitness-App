@@ -67,3 +67,16 @@ it('credits a completed adaptive Saturday when the new week starts on Monday',()
     {date:'2026-12-12',weeklyFor:{owner:'rene',slot:2},strengthExercises:11},
   ]})).toBeNull()
 })
+
+it('never counts a rest day after an off-calendar workout as missed',()=>{
+  const history=[{date:'2026-12-27',weeklyFor:{owner:'rene',slot:2,target:2},strengthExercises:10}]
+  for(const today of ['2026-12-28','2026-12-29','2026-12-30']) {
+    expect(smartContext({...input,history,today})).toBeNull()
+  }
+  const coach=smartContext({...input,history,today:'2026-12-31',resetRegular:true})
+  expect(coach.missed.map(s=>s.date)).toEqual(['2026-12-29'])
+})
+it('does not make up extra training after a completed two-day week',()=>{
+  const history=['2026-12-21','2026-12-23'].map(date=>({date,weeklyFor:{owner:'rene',target:2}}))
+  expect(smartContext({...input,history,today:'2026-12-28'})).toBeNull()
+})

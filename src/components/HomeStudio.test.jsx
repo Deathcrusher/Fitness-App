@@ -21,10 +21,38 @@ describe('Heute',()=>{
  it('carries recovery across Monday but resets the weekly muscle comparison',()=>{
   const html=home({history:[workout('rene','2026-12-27',{forearms:5}),workout('connie',monday,{chest:4})]})
   expect(html).toContain('Heute ist Ruhetag')
-  expect(html).toContain('Mittwoch')
+  expect(html).toContain('Vorschlag · Morgen')
+  expect(html).toContain('Gestern trainiert')
   expect(html).toContain('Unterarme')
   expect(html).toContain('Noch keine Kraftsätze')
   expect(html).not.toContain('Heute trainiert')
+ })
+ it('returns to the regular workout on Tuesday after an adaptive Sunday and a free Monday',()=>{
+  const history=[{...workout('rene','2026-12-27',{chest:5}),programId:'weekly-rene',weeklyFor:{owner:'rene',slot:2,target:2}}]
+  const today='2026-12-29'
+  const weekly=weeklyContext({owner:'rene',ownerOf,basePlan:builtinPlans.rene,history,today,preference:{week:'2026-12-21',target:2}})
+  expect(weekly.resetRegular).toBe(true)
+  expect(daySummary({today,weekly,builtin:true,owner:'rene',ownerOf,history,log:{}})).toMatchObject({
+    state:'training',date:today,last:'2026-12-27',restDays:1
+  })
+  const html=home({history,today})
+  expect(html).toContain('Vorschlag · Heute')
+  expect(html).toContain('1 Pausentag')
+  expect(html).toContain('Training öffnen')
+  expect(html).not.toContain('Ruhetag')
+ })
+ it('rotates through weekends without scheduling an extra session after the weekly goal',()=>{
+  const history=[monday,'2026-12-30','2027-01-01'].map(date=>workout('rene',date,{quads:4}))
+  expect(home({history,today:'2027-01-03'})).toContain('Wochenziel erreicht')
+  expect(home({history:history.slice(1),today:'2027-01-03'})).toContain('Vorschlag · Heute')
+  expect(home({history:[history[1]],today:'2027-01-02'})).toContain('2 Pausentage')
+  expect(home({today:'2027-01-02'})).toContain('Training öffnen')
+ })
+ it('distinguishes a selected date from a recovery day',()=>{
+  const today='2026-12-29'
+  const weekly=weeklyContext({owner:'rene',ownerOf,basePlan:builtinPlans.rene,history:[],today,preference:{week:monday,target:2}})
+  const next={weeklyFor:{date:'2026-12-31'}}
+  expect(daySummary({today,weekly,next,builtin:true,owner:'rene',ownerOf,history:[],log:{}})).toMatchObject({state:'planned',date:'2026-12-31'})
  })
  it('uses the adaptive preview with an optional second session and respects the rest day',()=>{
   const html=home({target:2,flex:true,today:'2026-12-29',history:[workout('rene',monday,{calves:3})]})

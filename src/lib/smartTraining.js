@@ -1,9 +1,10 @@
 import { parseSets } from './plans'
 import { musclesOf, plannedSets, addMuscles, MUSCLES } from './muscles'
 import { shiftDate } from './nutrition'
+import { daysBetween } from './training'
+import { nextDueDay } from './schedule'
+import { mondayOf } from './weeklyTraining'
 
-const WEEKDAYS = [1, 3, 5]
-const weekday = date => new Date(date + 'T12:00:00Z').getUTCDay()
 const strength = step => ['lower', 'upper', 'core'].includes(step.type)
 const signature = step => Object.entries(musclesOf(step)).sort(([a],[b]) => a.localeCompare(b)).map(([k,v])=>k+':'+v).join('|') || step.name
 const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
@@ -14,25 +15,35 @@ export const SMART_MODES = {
   illness: { label: 'Krankheit / Unwohlsein', title: 'Smart Comeback' },
 }
 
-// History must already be filtered to the active profile. Compare calendar slots,
-// not the rolling "next day" index (which deliberately remains a separate feature).
-export function smartContext({ owner, basePlan, history, today }) {
+// History is already filtered to this profile. A potential catch-up slot needs
+// one free day on each side, even when the last workout was on a Sunday.
+export function smartContext({ owner, basePlan, history, today, goal=3, resetRegular=false }) {
   if (!validDate(today) || basePlan?.days?.length !== 3) return null
-  const dayIndex = WEEKDAYS.indexOf(weekday(today))
-  if (dayIndex < 0) return null
-  const dates = history.filter(e=>validDate(e.date) && e.date <= today)
-  const last = dates.map(e=>e.date).sort().at(-1)
-  if (last && last >= shiftDate(today,-1)) return null
+  const dates = history.filter(e=>validDate(e.date) && e.date <= today).sort((a,b)=>a.date.localeCompare(b.date))
+  const last = dates.at(-1)?.date
+  if (!last) return null
+  const daysSinceLast=daysBetween(last,today)
+  if (daysSinceLast<4) return null
   const regular = dates.filter(e => e.programId === owner || e.smartFor?.owner === owner ||
     (e.weeklyFor?.owner === owner && (e.strengthExercises ?? 3) >= 3))
-  const lastRegular = regular.map(e=>e.date).sort().at(-1)
-  if (!lastRegular) return null // no reliable baseline
+  if (!regular.length) return null
+  const lastWeek = mondayOf(last)
+  const previous = regular.filter(e=>e.date>=lastWeek)
+  const plan = previous.at(-1)?.weeklyFor
+  const previousGoal = plan?.flex ? 1 : plan?.target || goal
+  const fullWeek = new Set(previous.map(e=>e.date)).size>=previousGoal
+  const start = resetRegular ? 0 : nextDueDay(regular,owner,basePlan.days.length)
   const missed = []
-  for (let offset=7;offset>=1;offset--) {
-    const date=shiftDate(today,-offset), index=WEEKDAYS.indexOf(weekday(date))
-    if (index>=0 && date>lastRegular) missed.push({ date, dayIndex:index, title:basePlan.days[index].title })
+  // Estimate possible slots only for the optional comeback. The actual
+  // next workout stays in rotation until the user completes a session.
+  for (let offset=Math.min(7,daysSinceLast-2);offset>=2 && missed.length<2;offset-=2) {
+    const date=shiftDate(today,-offset)
+    if (fullWeek && mondayOf(date)===lastWeek) continue
+    const index=(start+missed.length)%basePlan.days.length
+    missed.push({ date, dayIndex:index, title:basePlan.days[index].title })
   }
   if (!missed.length) return null
+  const dayIndex=(start+missed.length)%basePlan.days.length
   const actual = {}, target = {}
   for (const e of dates) {
     if (e.date < shiftDate(today,-7) || !e.muscles) continue
@@ -40,7 +51,6 @@ export function smartContext({ owner, basePlan, history, today }) {
   }
   for (const day of basePlan.days) for (const step of day.steps) if (strength(step)) addMuscles(target,musclesOf(step),plannedSets(step))
   const deficit = Object.fromEntries(Object.entries(target).map(([m,v])=>[m,Math.max(0,1-(actual[m]||0)/Math.max(1,v))]))
-  const daysSinceLast = Math.round((Date.parse(today)-Date.parse(last))/86400000)
   return { owner, today, dayIndex, missed, deficit, daysSinceLast }
 }
 

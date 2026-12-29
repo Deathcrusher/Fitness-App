@@ -14,10 +14,9 @@ function SmartCoach({ context, onSmart, pauseSeconds, history }) {
  const [ready,setReady]=useState(false)
  const choose=value=>{setMode(value);setReady(false)}
  const preview=mode ? buildSmartPlan({context,basePlan:builtinPlans[context.owner],mode,ready:true}) : null
- const missed=context.missed.map(x=>x.title+' '+x.date.slice(8)+'.'+x.date.slice(5,7)+'.').join(', ')
- return <article className="ff3Panel ff4NutritionCard">
-  <div className="ff3PanelHead"><div><span className="ff3Kicker">Wiedereinstieg</span><h2>Verpasste Einheiten</h2></div><span className="ff4PanelIcon"><Sparkles size={22}/></span></div>
-  <p className="ff3Note">Im Grundplan fehlt noch {missed}. FitFlow kombiniert die heutige Einheit mit ausgewählten Übungen aus dem ausgelassenen Training – ohne doppelte Sätze.</p>
+ return <article className="ff3Panel ff4NutritionCard" data-update-lock={mode?true:undefined}>
+  <div className="ff3PanelHead"><div><span className="ff3Kicker">Wiedereinstieg</span><h2>Training anpassen?</h2></div><span className="ff4PanelIcon"><Sparkles size={22}/></span></div>
+  <p className="ff3Note">Dein letztes Training war vor {context.daysSinceLast} Tagen. Wenn du möchtest, kombiniert FitFlow Übungen aus mehreren Einheiten für deinen Wiedereinstieg.</p>
   <fieldset style={{border:0,padding:0,margin:'12px 0',display:'grid',gap:10}}><legend style={{fontWeight:600,marginBottom:8}}>Warum hast du pausiert?</legend>
    {Object.entries(SMART_MODES).map(([key,v])=><label key={key} style={{display:'flex',gap:10,alignItems:'center',padding:'8px 0'}}><input type="radio" name="smart-reason" checked={mode===key} onChange={()=>choose(key)}/>{v.label}</label>)}
   </fieldset>
@@ -31,7 +30,7 @@ function SmartCoach({ context, onSmart, pauseSeconds, history }) {
  </article>
 }
 
-const labels={active:'Training läuft',done:'Heute trainiert',rest:'Heute ist Ruhetag',training:'Nächstes Training',finished:'Wochenplan'}
+const labels={active:'Training läuft',done:'Heute trainiert',rest:'Heute ist Ruhetag',planned:'Training geplant',goal:'Wochenziel erreicht',training:'Nächstes Training',finished:'Wochenplan'}
 const fmt=n=>n.toLocaleString('de-AT',{maximumFractionDigits:1})
 function Fuel({sum,goals,onOpen}){
  return <button type="button" className="ff3Panel todayFuel" onClick={onOpen} title="Tagebuch öffnen">
@@ -53,8 +52,13 @@ function Fuel({sum,goals,onOpen}){
 }
 
 function DayCard({summary,workout,owner,history,pauseSeconds,today,onOpen,weekly}){
- const {state,date,optional}=summary
- const rest=state==='rest'||state==='finished'||state==='done'
+ const {state,date,optional,last,restDays}=summary
+ const lastDay=last && new Date(last+'T12:00:00').toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'numeric'})
+ const reason=state==='rest'?'Gestern trainiert. Heute ist ein Tag Pause eingeplant.'
+   :state==='planned'?'Termin aus deinem Wochenplan.'
+   :state==='goal'?'Dein nächster Vorschlag gilt für die neue Woche.'
+   :state==='training' && last ? 'Zuletzt am '+lastDay+' · '+restDays+(restDays===1?' Pausentag':' Pausentage') : null
+ const rest=state==='rest'||state==='finished'||state==='done'||state==='goal'
  const active=state==='active'
  const work=workout?.steps.filter(s=>!['warmup','recovery'].includes(s.type))||[]
  const when=date===today?'Heute':date===shiftDate(today,1)?'Morgen':date&&new Date(date+'T12:00:00').toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'short'})
@@ -66,6 +70,7 @@ function DayCard({summary,workout,owner,history,pauseSeconds,today,onOpen,weekly
    <div className="ff4HeroCopy">
     {workout&&<small>{active?workout.title:(optional?'Optional · ':'')+(weekly?.enabled?'Einheit '+(weekly.completed.length+1):'Vorschlag')+' · '+when}</small>}
     <h2>{workout?name:closed?'Wochenziel erreicht':'Zeit für Erholung'}</h2>
+    {reason && <p>{reason}</p>}
     {!workout&&<p>{closed?'Am Montag beginnt die nächste Trainingswoche.':'Diese Woche passt keine weitere Einheit mit einem Ruhetag dazwischen in den Plan.'}</p>}
    </div>
    {workout&&<>
@@ -103,7 +108,7 @@ export default function HomeStudio({owner,ownerName,ownerOf=()=>owner,log={},pro
  const progress=displayGoal>0?Math.max(0,Math.min(1,displayCount/displayGoal)):0
  const minutes=Math.round(history.filter(e=>e.date>=monday&&e.date<=today).reduce((sum,e)=>sum+(Number(e.durationSec)||0),0)/60)
  function renderToday({next,open,planner}={}){
-  const summary=daySummary({today,weekly,builtin:plan.builtin,active,next,history,owner,ownerOf,log})
+  const summary=daySummary({today,weekly,builtin:plan.builtin,goal,active,next,history,owner,ownerOf,log})
   const adaptive=weekly?.enabled&&!active
   return <section className="ff3Page ff3Home">
   <header className="ff3SectionTitle ff4Welcome">
@@ -113,7 +118,7 @@ export default function HomeStudio({owner,ownerName,ownerOf=()=>owner,log={},pro
   <div className="dayPlan">
    <DayCard summary={summary} workout={adaptive?next?.days[0]:day} owner={owner} history={history} pauseSeconds={pauseSeconds} today={today} onOpen={adaptive?open:onTraining} weekly={weekly}/>
    {active?nextSessions:planner}
-   {!active && smart && <SmartCoach key={owner+':'+today} context={smart} onSmart={onSmart} pauseSeconds={pauseSeconds} history={history}/>}
+   {summary.state==='training' && smart && <SmartCoach key={owner+':'+today} context={smart} onSmart={onSmart} pauseSeconds={pauseSeconds} history={history}/>}
    {!active && plan.smartFor && <button className="ff3TextButton" onClick={onRegular}>Zum Grundtraining zurück <ChevronRight size={17}/></button>}
   </div>
   <div className="dayStats">

@@ -41,6 +41,12 @@ describe('adaptive weekly training',()=>{
   expect(c.resetRegular).toBe(true)
   expect(c.suggested).toBe('2026-12-15')
  })
+ it('resets the rotation only once when an adaptive plan expires',()=>{
+  const pastWeek=[entry(0,'2026-12-15'),entry(1,'2026-12-17')]
+  expect(ctx(pastWeek,'2026-12-21').resetRegular).toBe(false)
+  expect(ctx([],'2026-12-21',null).resetRegular).toBe(false)
+  expect(ctx([{...pastWeek[0],owner:'connie'}],'2026-12-21').resetRegular).toBe(true)
+ })
  it('can raise the target again without losing history',()=>{
   expect(ctx([entry(0,monday)],'2026-12-09',3).remaining).toBe(2)
  })

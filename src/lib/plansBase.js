@@ -129,7 +129,7 @@ export const builtinPlans = {
     builtin: true,
     days: [
       {
-        title: 'Montag',
+        title: 'Einheit A',
         focus: 'Ganzkörper + Cardio',
         tone: 'Kraft erhalten, Kondition verbessern und sauber trainieren – ohne Steigerungsdruck.',
         steps: [
@@ -144,7 +144,7 @@ export const builtinPlans = {
         ],
       },
       {
-        title: 'Mittwoch',
+        title: 'Einheit B',
         focus: 'Cardio & Core',
         tone: 'Ausdauer und Rumpfstabilität in deinem eigenen Tempo.',
         steps: [
@@ -158,7 +158,7 @@ export const builtinPlans = {
         ],
       },
       {
-        title: 'Freitag',
+        title: 'Einheit C',
         focus: 'Ganzkörper + Hula Hoop',
         tone: 'Ganzkörperkraft erhalten und mit lockerer Ausdauer abschließen.',
         steps: [
@@ -184,7 +184,7 @@ export const builtinPlans = {
     version: '2026-12-20-kurzhanteln-5',
     days: [
       {
-        title: 'Montag',
+        title: 'Einheit A',
         focus: 'Ganzkörper A · Unterarme & Waden',
         tone: 'Grundübungen sauber steigern. Unterarme und Waden ergänzen, ohne den Plan zu überladen.',
         steps: [
@@ -202,7 +202,7 @@ export const builtinPlans = {
         ],
       },
       {
-        title: 'Mittwoch',
+        title: 'Einheit B',
         focus: 'Ganzkörper B · Beinrückseite',
         tone: 'Hüftbeuge für hintere Oberschenkel, dazu Ziehen, Drücken und seitliche Schultern.',
         steps: [
@@ -219,7 +219,7 @@ export const builtinPlans = {
         ],
       },
       {
-        title: 'Freitag',
+        title: 'Einheit C',
         focus: 'Ganzkörper C · Arme & Waden',
         tone: 'Ganzkörper wiederholen, mit direktem Unterarm- und Wadentraining und lockerem Cardio.',
         steps: [

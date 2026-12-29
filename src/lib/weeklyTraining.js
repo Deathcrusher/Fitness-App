@@ -42,7 +42,13 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const earliest = last ? shiftDate(last,2) : today
   const suggested = earliest>today ? earliest : today
   const remaining = Math.max(0,target-completed.length)
-  const resetRegular = Boolean(preference?.week && preference.week < monday && !main.length)
+  // Resume at A once after a temporary plan. An old preference must not
+  // restart the rotation on every subsequent Monday.
+  const resumeFrom = preference?.week && preference.target && preference.week<monday
+    ? shiftDate(preference.week,7) : null
+  const resetRegular = Boolean(resumeFrom && !history.some(e=>
+    e.date>=resumeFrom && e.date<=today && ownerOf(e)===owner &&
+    (e.programId===owner || e.smartFor?.owner===owner)))
   // Current week counts in full. Earlier work only adjusts exercise priority.
   const prior = (owner==='rene' || owner==='connie') ? muscleSetsFor({history,log,owner,ownerOf,from:shiftDate(today,-13),to:monday}) : {}
   const previous = {}
@@ -58,7 +64,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   }
   const sore=owner==='rene'&&enabled?readSoreness(owner,today):{}
   const recent=owner==='rene'&&enabled?insights({history:history.filter(e=>e.date>=shiftDate(today,-3)),log,owner,ownerOf,from:today,end:today}):{}
-  return {recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
+  return {last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null

@@ -364,7 +364,10 @@ export default function App() {
   }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab])
   const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
   const weeklyStartBlocked = Boolean(plan.weeklyFor && (!weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.date!==today || Boolean(plan.weeklyFor.flex)!==weekly.flex || plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1))
-  const smart = activeWorkout || weekly?.enabled ? null : smartContext({ owner:currentOwner, basePlan:builtinPlans[currentOwner], history:personalHistory, today })
+  const smart = activeWorkout || weekly?.enabled ? null : smartContext({
+    owner:currentOwner, basePlan:builtinPlans[currentOwner], history:personalHistory,
+    today, goal, resetRegular:weekly?.resetRegular,
+  })
 
   // Kurzbefehle vom Homescreen: Parameter nach dem Start wieder aus der Adresse entfernen
   useEffect(() => {

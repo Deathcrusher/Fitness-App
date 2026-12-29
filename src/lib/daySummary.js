@@ -1,20 +1,25 @@
 import { insights, readSoreness } from './muscleInsights'
 import { MUSCLES } from './muscles'
 import { shiftDate } from './nutrition'
+import { daysBetween } from './training'
 
 // The regular plan rotates workouts independently of the calendar. Show a
 // possible training date, without changing the order or booking a session.
-export function daySummary({today, weekly, builtin, active, next, history, owner, ownerOf, log}) {
+export function daySummary({today, weekly, builtin, goal=3, active, next, history, owner, ownerOf, log}) {
   const personal = history.filter(e=>ownerOf(e)===owner && e.date<=today)
   const done = personal.some(e=>e.date===today)
   const adaptive = Boolean(weekly?.enabled)
-  let date = adaptive ? next?.weeklyFor.date : weekly?.suggested || today
+  // weekly.suggested already accounts for the previous week's strength sessions.
+  // Never round it to a weekday. A deliberately chosen date is a plan, not a rest day.
+  const last = weekly?.last
+  const restDays = last ? Math.max(0,daysBetween(last,today)-1) : null
+  const suggested = weekly?.suggested || today
+  const goalMet = Boolean(!adaptive && builtin && goal>0 && weekly?.completed.length>=goal)
+  let date = adaptive ? next?.weeklyFor.date : suggested
+  if (goalMet && date<=weekly.sunday) date=shiftDate(weekly.sunday,1)
   if (!adaptive && done && date===today) date=shiftDate(today,1)
-  if (!adaptive && builtin) {
-    const offset=[1,0,1,0,1,0,2][new Date(date+'T12:00:00').getDay()]
-    if (offset) date=shiftDate(date,offset)
-  }
-  const state = active ? 'active' : done ? 'done' : !date ? 'finished' : date>today ? 'rest' : 'training'
+  const state = active ? 'active' : done ? 'done' : !date ? 'finished'
+    : goalMet ? 'goal' : suggested>today ? 'rest' : date>today ? 'planned' : 'training'
   const sore=readSoreness(owner,today)
   // The longest recovery estimate in insights is four calendar days.
   const from=shiftDate(today,-3)
@@ -25,6 +30,6 @@ export function daySummary({today, weekly, builtin, active, next, history, owner
   const gaps=weekStarted ? Object.keys(weekly.deficits)
     .filter(m=>MUSCLES[m] && weekly.deficits[m]>0 && !recovering.includes(m))
     .sort((a,b)=>weekly.deficits[b]-weekly.deficits[a]).slice(0,3) : []
-  return {state,date,optional:Boolean(weekly?.flex && weekly.completed.length && date),
+  return {state,date,last,restDays,optional:Boolean(weekly?.flex && weekly.completed.length && date),
     recovering:recovering.map(m=>MUSCLES[m]),gaps:gaps.map(m=>MUSCLES[m]),weekStarted}
 }

@@ -7,7 +7,7 @@ describe('René Ganzkörperplan 2026-11-23', () => {
   it('bewahrt die drei Trainingstage und erstellt neue versionierte Trainings', () => {
     expect(rene.builtin).toBe(true)
     expect(rene.version).toBe('2026-12-20-kurzhanteln-5')
-    expect(rene.days.map(d => d.title)).toEqual(['Montag','Mittwoch','Freitag'])
+    expect(rene.days.map(d => d.title)).toEqual(['Einheit A','Einheit B','Einheit C'])
   })
 
   it('trainiert Unterarme und Waden zweimal pro Woche und hintere Oberschenkel gezielt', () => {
