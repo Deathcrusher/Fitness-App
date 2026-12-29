@@ -11,6 +11,16 @@ describe('adaptive weekly training',()=>{
   expect(mondayOf('2026-12-13')).toBe(monday)
   expect(ctx([],'2026-12-14').enabled).toBe(false)
  })
+ it('repeats only the chosen profile frequency and starts a fresh week after Sunday',()=>{
+  const context=(owner,repeat)=>weeklyContext({owner,today:'2026-12-14',history:[entry(2,'2026-12-13')],
+    basePlan:builtinPlans[owner],ownerOf:e=>e.owner,preference:{week:monday,target:2,repeat}})
+  const c=context('rene',true)
+  expect(c).toMatchObject({enabled:true,repeat:true,goal:2,remaining:2,completed:[],suggested:'2026-12-15'})
+  expect(buildWeeklyPlan({context:c,basePlan,date:c.today})).toBeNull()
+  expect(previewWeek(c,basePlan).map(p=>p.weeklyFor.slot)).toEqual([1,2])
+  expect(context('rene',false).enabled).toBe(false)
+  expect(context('connie',true).enabled).toBe(false)
+ })
  it('counts completed Monday then fills the missing posterior chain',()=>{
   const c=ctx([entry(0,monday)])
   expect(c.remaining).toBe(1)

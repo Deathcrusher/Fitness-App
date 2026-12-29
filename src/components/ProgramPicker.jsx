@@ -6,7 +6,7 @@ import { CORE_SPECIAL_ID } from '../lib/coreSpecial'
 import { goalFor, isMaintenance } from '../lib/fitnessGoals'
 
 // The program and day selectors only appear on the actual workout screen.
-export default function ProgramPicker({ plan, person, owner, builtinEntries, customEntries, dayIndex, dueDay, onPerson, onNewProgram, onDay, energyMode, onEnergyMode, planner, showProfiles = true }) {
+export default function ProgramPicker({ plan, person, owner, builtinEntries, customEntries, dayIndex, dueDay, onPerson, onNewProgram, onDay, energyMode, onEnergyMode, planner, compact=false, showProfiles = true }) {
   const specialEntries = customEntries.filter(([key, item]) =>
     key === 'chat-arm-special-20261122' || item.name === 'Arme Spezial' || key === CORE_SPECIAL_ID)
   const energyEntry = customEntries.find(([key]) => key === ENERGY_ID)
@@ -20,11 +20,11 @@ export default function ProgramPicker({ plan, person, owner, builtinEntries, cus
 
   return (
     <>
-      <header className="pageHead ffPageHead">
+      {!compact && <header className="pageHead ffPageHead">
         <div className="ffPageTitleRow">
           <div><h1>Training</h1><p>{goalFor(owner,person).label}</p></div>
         </div>
-      </header>
+      </header>}
       {planner}
 
       {showProfiles && <div className="segmented personSeg ffPersonSeg" role="tablist" aria-label="Person wählen">
@@ -41,12 +41,12 @@ export default function ProgramPicker({ plan, person, owner, builtinEntries, cus
           <span>Wähle, was du heute trainierst</span>
         </div>
         <div className="ffProgramChoices">
-          <button type="button" className={`ffProgramOption${plan.builtin ? ' active' : ''}`}
+          {!compact && <button type="button" className={`ffProgramOption${plan.builtin ? ' active' : ''}`}
             onClick={() => onPerson(owner)} aria-pressed={Boolean(plan.builtin)}>
             <span className="ffProgramIcon"><Dumbbell size={19} /></span>
             <span className="ffProgramText"><strong>Grundtraining</strong><small>{isMaintenance(owner) ? 'Fit & Straff · Muskelerhalt & Ausdauer' : 'Muskelaufbau · 3-Tage-Ganzkörperplan'}</small></span>
             {plan.builtin && <Check className="ffProgramCheck" size={19} />}
-          </button>
+          </button>}
           {energyEntry && <button type="button" className={`ffProgramOption${person === ENERGY_ID ? ' active' : ''}`} onClick={() => onPerson(ENERGY_ID)} aria-pressed={person === ENERGY_ID}>
             <span className="ffProgramIcon"><Sparkles size={19} /></span>
             <span className="ffProgramText"><strong>Energy &amp; Balance</strong><small>3 Tage · Kraft, Hula Hoop &amp; Yoga</small></span>
@@ -88,7 +88,7 @@ export default function ProgramPicker({ plan, person, owner, builtinEntries, cus
           {Object.entries(ENERGY_MODES).map(([key,label]) => <button key={key} type="button" className={`ffProgramOption${energyMode === key ? ' active' : ''}`} aria-pressed={energyMode === key} disabled={!onEnergyMode} onClick={() => onEnergyMode?.(key)}><span className="ffProgramText"><strong>{label}</strong></span>{energyMode === key && <Check size={19} />}</button>)}
         </div>
       </section>}
-      <div className="ffDayHeader"><span><CalendarDays size={16} /> DEINE TRAININGSTAGE</span><small>{plan.days.length} {plan.days.length === 1 ? 'Einheit' : 'Einheiten'}</small></div>
+      {!compact && <><div className="ffDayHeader"><span><CalendarDays size={16} /> DEINE TRAININGSTAGE</span><small>{plan.days.length} {plan.days.length === 1 ? 'Einheit' : 'Einheiten'}</small></div>
       <nav className="dayTabsRail" aria-label="Trainingstag wählen">
         {plan.days.map((item, index) => (
           <button key={`${item.title}-${index}`} className={dayIndex === index ? 'active' : ''}
@@ -97,7 +97,7 @@ export default function ProgramPicker({ plan, person, owner, builtinEntries, cus
             <span>{item.focus}</span>
           </button>
         ))}
-      </nav>
+      </nav></>}
     </>
   )
 }

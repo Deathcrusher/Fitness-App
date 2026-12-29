@@ -87,7 +87,7 @@ function SheetMedia({step}) {
   </>
 }
 
-export default function ExerciseSheet({ step, owner, log, onClose, onStart }) {
+export default function ExerciseSheet({ step, prescription, owner, log, onClose, onStart }) {
   const entries = entriesFor(log, owner, step.name)
   const best = bests(entries)
   const weighted = best.maxW > 0
@@ -99,7 +99,7 @@ export default function ExerciseSheet({ step, owner, log, onClose, onStart }) {
         <div className="sheetHead">
           <div>
             <h3>{step.name}</h3>
-            <p>{step.reps}</p>
+            <p>{prescription || step.reps}</p>
           </div>
           <button className="closeBtn" onClick={onClose} aria-label="Schließen"><X size={20} /></button>
         </div>

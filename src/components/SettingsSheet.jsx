@@ -12,7 +12,7 @@ const BARS = [[0, 'Keine'], [2, 'Kurzhantel 2 kg'], [2.5, 'Kurzhantel 2,5 kg'], 
 
 const THEMES = [['system', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']]
 
-export default function SettingsSheet({ theme, onTheme, goal, onGoal, voiceOn, onVoice, gear, onGear, home, ownerName, version, onClose, children }) {
+export default function SettingsSheet({ theme, onTheme, goal, onGoal, planActive, voiceOn, onVoice, gear, onGear, home, ownerName, version, onClose, children }) {
   const [kg,setKg]=useState('')
   const n=Number(kg.replace(',','.'))
   const valid=n>=0.1&&n<=500&&Number.isInteger(n*10)&&!gear?.dumbbells?.includes(n)
@@ -83,11 +83,11 @@ export default function SettingsSheet({ theme, onTheme, goal, onGoal, voiceOn, o
 
         <section className="setSection">
           <h4>Wochenziel</h4>
-          <div className="goalRow">
+          {planActive ? <p className="setHint">{goal} {goal===1?'Einheit':'Einheiten'} pro Woche · Unter „Training“ über „Plan ändern“ anpassen.</p> : <div className="goalRow">
             <button className="roundBtn" onClick={() => onGoal(Math.max(1, goal - 1))} disabled={goal <= 1} aria-label="Weniger Trainings"><Minus size={18} /></button>
             <p><strong className="num">{goal}</strong> {goal === 1 ? 'Training' : 'Trainings'} pro Woche</p>
             <button className="roundBtn" onClick={() => onGoal(Math.min(7, goal + 1))} disabled={goal >= 7} aria-label="Mehr Trainings"><Plus size={18} /></button>
-          </div>
+          </div>}
         </section>
 
         <ReminderSection name={ownerName} goal={goal} />

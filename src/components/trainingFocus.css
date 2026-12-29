@@ -1,0 +1,23 @@
+.ff3App .trainingFocus {max-width:740px;gap:12px;grid-template-columns:minmax(0,1fr)}
+.trainingFocus h1,.trainingFocus h2,.trainingFocus h3,.trainingFocus p {margin:0}
+.trainingFocus h1 {font-size:28px;letter-spacing:-.04em}
+.trainingFocus .focusOptions>summary {min-height:48px;padding:8px 13px;gap:7px;font-size:14px}
+.planner .repeatWeek {display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px}
+.planner .repeatWeek input {width:20px;height:20px;appearance:auto;accent-color:var(--ff3-accent)}
+.trainingFocus .morePlans>summary {font-weight:650;padding:14px 0;border-top:1px solid var(--line);color:var(--accent-strong)}
+.focusHero {background:var(--ff3-hero);color:var(--ff3-heroText);padding:20px;border-radius:22px}
+.focusHero strong {color:var(--ff3-bright);font-size:14px}
+.focusHero h2 {font-size:clamp(23px,5vw,32px);line-height:1.13;letter-spacing:-.035em;margin:10px 0 8px;color:inherit;text-wrap:balance}
+.focusHero p,.focusList p {font-size:14px;line-height:1.45}
+.ff3App .focusHero .ff3HeroButton {display:flex;align-items:center;justify-content:center;gap:10px;background:var(--ff3-bright);color:#163323;margin:17px 0 0;width:100%;min-height:52px;font-weight:720;border-radius:15px}
+.focusList {background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:17px 16px 5px}
+.focusList h3 {font-size:19px;letter-spacing:-.02em}
+.focusList p {color:var(--muted);margin:5px 0 10px}
+.focusList summary {cursor:pointer;color:var(--accent-strong);font-weight:650;font-size:14px;padding:13px 0}
+.ff3App .focusHero .ff3HeroButton svg {margin:0}
+.ff3App .focusList button {display:grid;align-items:center;text-align:left;width:100%;padding:13px 0;grid-template-columns:30px minmax(0,1fr) 17px;gap:11px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);border-radius:0}
+.focusList button span {background:var(--accent-soft);color:var(--accent-strong);border-radius:10px;text-align:center;line-height:30px;font-weight:700;font-size:14px}
+.focusList button strong {font-size:15px;line-height:1.3;overflow-wrap:anywhere;white-space:normal}
+.focusList small {display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:3px}
+.focusList svg {color:var(--muted)}
+.trainingFocus .weekAhead {margin:4px 0}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ArrowUpRight,CalendarCheck2,Clock3,Dumbbell,Play,Utensils,Check,ChevronRight,HeartPulse,Sparkles,ChevronDown,Moon,Activity } from 'lucide-react'
 import { goalFor,isMaintenance } from '../lib/fitnessGoals'
+import { prescription } from '../lib/liftPrescription'
 import { estimateMinutes } from '../lib/logStore'
 import { localDate,shiftDate } from '../lib/nutrition'
 import WeeklyPlanner from './WeeklyPlanner'
@@ -51,7 +52,7 @@ function Fuel({sum,goals,onOpen}){
  </button>
 }
 
-function DayCard({summary,workout,owner,history,pauseSeconds,today,onOpen,weekly}){
+function DayCard({log,dumbbells,summary,workout,owner,history,pauseSeconds,today,onOpen,onStart,weekly}){
  const {state,date,optional,last,restDays}=summary
  const lastDay=last && new Date(last+'T12:00:00').toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'numeric'})
  const reason=state==='rest'?'Gestern trainiert. Heute ist ein Tag Pause eingeplant.'
@@ -68,7 +69,7 @@ function DayCard({summary,workout,owner,history,pauseSeconds,today,onOpen,weekly
    <div className="skyline" aria-hidden="true"><i/><b/><span/></div>
    <div className="todayState">{rest?<Moon size={16}/>:<Dumbbell size={16}/>}{labels[state]}</div>
    <div className="ff4HeroCopy">
-    {workout&&<small>{active?workout.title:(optional?'Optional · ':'')+(weekly?.enabled?'Einheit '+(weekly.completed.length+1):'Vorschlag')+' · '+when}</small>}
+    {workout&&<small>{active?workout.title:(optional?'Optional · ':'')+(weekly?.enabled?'Einheit '+(weekly.completed.length+1)+(owner==='rene'&&!weekly.flex?' von '+weekly.target:''):'Vorschlag')+' · '+when}</small>}
     <h2>{workout?name:closed?'Wochenziel erreicht':'Zeit für Erholung'}</h2>
     {reason && <p>{reason}</p>}
     {!workout&&<p>{closed?'Am Montag beginnt die nächste Trainingswoche.':'Diese Woche passt keine weitere Einheit mit einem Ruhetag dazwischen in den Plan.'}</p>}
@@ -77,10 +78,10 @@ function DayCard({summary,workout,owner,history,pauseSeconds,today,onOpen,weekly
     <div className="ff3HeroMeta"><span><Clock3 size={16}/>ca. {estimateMinutes(workout.steps,pauseSeconds,history,owner)} Min.</span><span><Dumbbell size={16}/>{work.length} Übungen</span></div>
     {!active&&<details className="todayExercises" key={name}>
      <summary><span>{work.length?work.slice(0,2).map(s=>s.name).join(' · '):'Ablauf ansehen'}{work.length>2?' +'+(work.length-2):''}</span><ChevronDown size={17}/></summary>
-     <ol>{workout.steps.map((s,i)=><li key={i}><span>{s.name}{s.optional?' (optional)':''}</span><b>{s.reps}</b></li>)}</ol>
+     <ol>{workout.steps.filter(s=>s.type!=='warmup').map((s,i)=><li key={i}><span>{s.name}{s.optional?' (optional)':''}</span><b>{onStart?prescription(s,log,weekly,dumbbells):s.reps}</b></li>)}</ol>
     </details>}
-    <button onClick={onOpen} className="ff3HeroButton">{active||date===today?<Play size={18} fill="currentColor"/>:<CalendarCheck2 size={18}/>}
-      {active?'Training fortsetzen':date===today?'Training öffnen':'Vorschau öffnen'}<ArrowUpRight size={21}/></button>
+    <button onClick={onStart||onOpen} className="ff3HeroButton">{active||date===today?<Play size={18} fill="currentColor"/>:<CalendarCheck2 size={18}/>}
+      {active?'Training fortsetzen':onStart?'Training starten':date===today?'Training öffnen':'Vorschau öffnen'}<ArrowUpRight size={21}/></button>
    </>}
  </article>
 }
@@ -101,13 +102,13 @@ function Recovery({summary,balance,minutes}){
  </article>
 }
 
-export default function HomeStudio({owner,ownerName,ownerOf=()=>owner,log={},programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,nextSessions,onTarget,onPrepare}){
+export default function HomeStudio({dumbbells,owner,ownerName,ownerOf=()=>owner,log={},programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,nextSessions,onTarget,onPrepare}){
  const profile=goalFor(owner,programId),today=weekly?.today||localDate(),monday=weekly?.monday||shiftDate(today,-((new Date().getDay()+6)%7)),dates=new Set(history.map(e=>e.date))
  const balance=isMaintenance(owner), HeroIcon=balance?HeartPulse:Dumbbell
  const displayCount=weekly?.enabled?weekly.completed.length:weekCount, displayGoal=weekly?.enabled?weekly.goal:goal
  const progress=displayGoal>0?Math.max(0,Math.min(1,displayCount/displayGoal)):0
  const minutes=Math.round(history.filter(e=>e.date>=monday&&e.date<=today).reduce((sum,e)=>sum+(Number(e.durationSec)||0),0)/60)
- function renderToday({next,open,planner}={}){
+ function renderToday({next,open,start,planner}={}){
   const summary=daySummary({today,weekly,builtin:plan.builtin,goal,active,next,history,owner,ownerOf,log})
   const adaptive=weekly?.enabled&&!active
   return <section className="ff3Page ff3Home">
@@ -116,7 +117,7 @@ export default function HomeStudio({owner,ownerName,ownerOf=()=>owner,log={},pro
    <button className="ff4ProfileTag" onClick={onPrograms} disabled={active}><HeroIcon size={17}/><span>{profile.title}</span><ChevronRight size={14}/></button>
   </header>
   <div className="dayPlan">
-   <DayCard summary={summary} workout={adaptive?next?.days[0]:day} owner={owner} history={history} pauseSeconds={pauseSeconds} today={today} onOpen={adaptive?open:onTraining} weekly={weekly}/>
+   <DayCard log={log} dumbbells={dumbbells} summary={summary} workout={adaptive?next?.days[0]:day} owner={owner} history={history} pauseSeconds={pauseSeconds} today={today} onOpen={adaptive?open:onTraining} onStart={owner==='rene' && adaptive && summary.state==='training' ? ()=>start(0) : null} weekly={weekly}/>
    {active?nextSessions:planner}
    {summary.state==='training' && smart && <SmartCoach key={owner+':'+today} context={smart} onSmart={onSmart} pauseSeconds={pauseSeconds} history={history}/>}
    {!active && plan.smartFor && <button className="ff3TextButton" onClick={onRegular}>Zum Grundtraining zurück <ChevronRight size={17}/></button>}

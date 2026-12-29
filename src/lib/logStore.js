@@ -121,6 +121,12 @@ export function isRecord(previous, set) {
 export function suggestion(last, range, step, comeback = null, owner, options={}) {
   if(owner==='rene'&&(!step?.gentle||Number.isFinite(step.smartScale))){
     const target=homeTarget(last,range,weightOptions(options.dumbbells),options.required??parseSets(step?.reps).sets,comeback,step?.smartScale)
+    if(step?.name==='Schulterdrücken' && target?.kind==='hold' && step.smartScale==null &&
+      last.sets.length>=(options.required??3) && last.sets.every(s=>s?.w===target.w && s.r<range[0])) {
+      const lighter=weightOptions(options.dumbbells).filter(w=>w<target.w).at(-1)
+      if(lighter)return {...target,lighter:true,w:lighter,r:range[0],text:fmtKg(lighter)+' × '+range[0],
+        note:'Zuletzt blieben alle Sätze unter dem Zielbereich. Starte leichter und prüfe die Technik.'}
+    }
     if(target)return target
   }
   if (step?.gentle) return null // No automatic progression for this flexible starter program.

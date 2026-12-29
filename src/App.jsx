@@ -92,6 +92,8 @@ import { nextDueDay } from './lib/schedule'
 import { smartContext, buildSmartPlan } from './lib/smartTraining'
 import { strengthVersion } from './lib/dumbbellWeek'
 import { WEEK_PLAN_KEY, loadWeekPlans, refreshFlexPreview, weeklyContext, buildWeeklyPlan } from './lib/weeklyTraining'
+import { prescription } from './lib/liftPrescription'
+import TrainingFocus from './components/TrainingFocus'
 import WeeklyPlanner, { NextSessions } from './components/WeeklyPlanner'
 import { COUNTDOWN_FROM, coachEnabled, countWord, say, setCoachEnabled, unlockCoach } from './lib/coach'
 import { newlyUnlocked } from './lib/achievements'
@@ -363,6 +365,8 @@ export default function App() {
     // Returning from Statistics must also refresh soreness feedback stored by MuscleMap.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab])
+  const personalPlan = currentOwner==='rene' && weekly?.enabled
+  const planGoal = personalPlan ? weekly.goal : goal
   const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
   const weeklyStartBlocked = Boolean(plan.weeklyFor && (
     !weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.week!==weekly.monday ||
@@ -568,7 +572,7 @@ export default function App() {
       ...(plan.weeklyFor ? {weeklyFor:plan.weeklyFor} : {}),
       ...(plan.smartFor?.date === completedDate && steps.filter((s,i)=>['upper','lower','core'].includes(s.type) && done[i]===true).length >= 3 ? { smartFor:plan.smartFor } : {}),
     }
-    if (!history.some((e) => e.key === completionKey)) setNewBadges(newlyUnlocked(personalHistory, [...personalHistory, entry], goal).filter(b => !maintenance || fitnessBadge(b)))
+    if (!history.some((e) => e.key === completionKey)) setNewBadges(newlyUnlocked(personalHistory, [...personalHistory, entry], planGoal).filter(b => !maintenance || fitnessBadge(b)))
     setHistory((previous) => {
       if (previous.some((e) => e.key === completionKey)) return previous
       return [...previous, entry]
@@ -749,20 +753,29 @@ export default function App() {
     setTab('training')
   }
 
-  function changeWeekTarget(target) {
+  function changeWeekTarget(target,repeat=weekly?.repeat) {
     if (activeWorkout || !weekly) return
-    setWeekPlans(old=>({...old,[currentOwner]:{week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',updatedAt:new Date().toISOString()}}))
+    setWeekPlans(old=>({...old,[currentOwner]:{week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target && currentOwner==='rene'?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
     if (plan.weeklyFor) setPerson(currentOwner)
   }
 
-  function openWeekly(date,extras,cardio) {
+  function openWeekly(date,extras,cardio,launchIndex) {
     if (activeWorkout || !weekly) return
     const p=buildWeeklyPlan({context:{...weekly,extras,cardio},basePlan:builtinPlans[currentOwner],date})
     if(!p)return
     setCustomPlans(cp=>({...cp,[p.id]:p}))
     setPerson(p.id)
     selectDay(0,p)
-    showSession()
+    if(date===today && Number.isInteger(launchIndex) && p.days[0].steps[launchIndex]){
+      ensureAudio()
+      unlockCoach()
+      // selectDay already reset this session. A second reset would undo the start.
+      if (person!==p.id) skipPersonReset.current=true
+      setOverview(false)
+      setSession({key:p.id+':0',startedAt:Date.now(),elapsedMs:0,running:true})
+      enterWork(launchIndex,0,p.days[0].steps)
+      openTab('training')
+    } else showSession()
   }
 
   function openSmart(mode, ready) {
@@ -950,6 +963,25 @@ export default function App() {
   const nextSessions = weekly?.enabled && plan.weeklyFor && phase !== 'done'
     ? <NextSessions context={weekly} plan={plan} history={personalHistory} pauseSeconds={pauseSeconds}/>
     : null
+  const displayReps = personalPlan && plan.weeklyFor ? step=>prescription(step,log,weekly,gear.dumbbells) : null
+  const focusedTraining = ['training','uebungen'].includes(tab) && overview && phase!=='done' && personalPlan && Boolean(plan.builtin || plan.weeklyFor)
+  const picker = tab==='training' && !activeWorkout && phase!=='done' && <ProgramPicker
+    plan={plan}
+    person={person}
+    owner={currentOwner}
+    builtinEntries={builtinEntries}
+    compact={focusedTraining}
+    planner={!focusedTraining && weekly && <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
+    showProfiles={false}
+    customEntries={customEntries}
+    dayIndex={dayIndex}
+    dueDay={dueDay}
+    onPerson={setPerson}
+    onNewProgram={createProgram}
+    onDay={selectDay}
+    energyMode={energyMode}
+    onEnergyMode={overview && phase !== 'done' ? changeEnergyMode : null}
+  />
   const activeNav = view==='build' || ['timer','mehr'].includes(tab) ? 'mehr' : tab
   return (
     <main ref={appRef} data-update-tab={mayUpdate ? tab : undefined} className={`app ${plan.accent} withTabbar ff3App ${maintenance?'ff3Balance':'ff3Strength'}${activeWorkout && tab==='training' && view==='train'?' ff3Focus':''}`}>
@@ -984,7 +1016,7 @@ export default function App() {
           {tab === 'heute' && cardioPanel}
           {tab === 'heute' && <HomeStudio
             key={currentOwner+today} owner={currentOwner} ownerName={ownerName} ownerOf={ownerOf}
-            programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day}
+            dumbbells={gear.dumbbells} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day}
             history={personalHistory} log={log} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds}
             nutrition={totals(dailyMeals(nutrition,currentOwner,today))} goals={nutritionGoals[currentOwner]}
             active={activeWorkout} onTraining={()=>{
@@ -998,23 +1030,13 @@ export default function App() {
           {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
 
-          {tab === 'training' && !activeWorkout && <ProgramPicker
-            plan={plan}
-            person={person}
-            owner={currentOwner}
-            builtinEntries={builtinEntries}
-            planner={weekly && <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
-            showProfiles={false}
-            customEntries={customEntries}
-            dayIndex={dayIndex}
-            dueDay={dueDay}
-            onPerson={setPerson}
-            onNewProgram={createProgram}
-            onDay={selectDay}
-            energyMode={energyMode}
-            onEnergyMode={overview && phase !== 'done' ? changeEnergyMode : null}
-          />}
-          {['uebungen','timer'].includes(tab) && <header className="ffSubPageHead">
+          {focusedTraining ? <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly}
+            onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}
+            renderFocus={props=><TrainingFocus {...props} listOnly={tab==='uebungen'} context={weekly} log={log} history={personalHistory}
+              pauseSeconds={pauseSeconds} dumbbells={gear.dumbbells}/>}>
+            <details className="morePlans"><summary>Andere Programme</summary>{picker}</details>
+          </WeeklyPlanner> : picker}
+          {!focusedTraining && ['uebungen','timer'].includes(tab) && <header className="ffSubPageHead">
 
             <h1>{tab === 'fortschritt' ? 'Dein Fortschritt.' : tab === 'uebungen' ? 'Übungen' : 'Timer'}</h1>
             <p>{tab === 'fortschritt' ? 'Jede Wiederholung zählt. Hier siehst du deine Entwicklung.' : tab === 'uebungen' ? 'Wähle eine Übung für die Anleitung.' : 'Konzentrier dich auf deinen Rhythmus.'}</p>
@@ -1022,7 +1044,7 @@ export default function App() {
 
           {tab === 'uebungen' && activeWorkout && nextSessions}
           {tab === 'training' && activeWorkout && <div className="ff3ActiveHeader"><span>{plan.builtin?'Grundtraining':plan.name} · {day.title}</span><button onClick={()=>openTab('uebungen')}><ListChecks size={17}/> Übungen</button></div>}
-          {tab === 'training' && (
+          {tab === 'training' && !focusedTraining && (
           <section className="dashboard singleCol">
             {overview && phase !== 'done' ? (
               <article className="sessionCard overviewCard" ref={sessionRef} tabIndex={-1} aria-label="Training starten und Übungen ansehen">
@@ -1080,7 +1102,7 @@ export default function App() {
                   <header className="ffLiveTitle">
                     <div className="ffLiveEyebrow"><span><TypeIcon size={15}/> {phaseLabel}</span><small>{phase==='rest'?'ERHOLUNG':'ÜBUNG '+String(stepIndex+1).padStart(2,'0')}</small></div>
                     <h2>{phase==='rest'?(isSetRest?'Satzpause':'Pause'):currentStep.name}</h2>
-                    <p>{phase==='rest'?currentStep.name:currentStep.reps.replace(/(\d)\s*[x×]\s*(\d)/i,'$1 × $2')}{phase==='work'&&effectiveSets>1?' · Satz '+(setIndex+1)+' von '+effectiveSets:''}</p>
+                    <p>{phase==='rest'?currentStep.name:displayReps && loggable && sug?.w ? fmtSet(currentDraft)+' Wdh.' : currentStep.reps.replace(/(\d)\s*[x×]\s*(\d)/i,'$1 × $2')}{phase==='work'&&effectiveSets>1?' · Satz '+(setIndex+1)+' von '+effectiveSets:''}</p>
                     {phase==='work' && showTimer && <TimerRing seconds={seconds} total={workSeconds} label="Restzeit" running={running}/>}
                   </header>
                   {phase==='work' && <SessionMedia
@@ -1263,9 +1285,10 @@ export default function App() {
           </section>
           )}
 
-          {tab === 'uebungen' && (
+          {tab === 'uebungen' && !focusedTraining && (
           <section className="dashboard singleCol">
             <ExerciseList
+              displayReps={displayReps}
               plan={plan}
               day={day}
               steps={steps}
@@ -1291,7 +1314,7 @@ export default function App() {
           )}
 
           {tab === 'fortschritt' && (
-            <ProgressCalendar key={currentOwner} history={history} goal={goal} log={log} owner={currentOwner} ownerName={ownerName} ownerOf={ownerOf}>
+            <ProgressCalendar key={currentOwner} history={history} goal={planGoal} log={log} owner={currentOwner} ownerName={ownerName} ownerOf={ownerOf}>
               <BodyCard
                 entries={body[currentOwner] || []}
                 ownerName={ownerName}
@@ -1354,6 +1377,7 @@ export default function App() {
       {sheetStep != null && steps[sheetStep] && (
         <ExerciseSheet
           step={steps[sheetStep]}
+          prescription={displayReps?.(steps[sheetStep])}
           owner={currentOwner}
           log={log}
           onClose={() => setSheetStep(null)}
@@ -1365,7 +1389,8 @@ export default function App() {
         <SettingsSheet
           theme={theme}
           onTheme={setTheme}
-          goal={goal}
+          goal={planGoal}
+          planActive={personalPlan}
           onGoal={setGoal}
           version={APP_VERSION}
           voiceOn={voiceOn}

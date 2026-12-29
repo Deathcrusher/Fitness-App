@@ -24,7 +24,8 @@ function coverage(basePlan, target, actual) {
 
 export function weeklyContext({ owner, today, history, customPlans = {}, basePlan, log = {}, ownerOf, preference }) {
   const monday = mondayOf(today), sunday = shiftDate(monday,6)
-  const enabled = preference?.week === monday && [1,2,3].includes(preference.target)
+  const repeat = owner==='rene' && preference?.repeat===true && preference.week<=monday
+  const enabled = (preference?.week === monday || repeat) && [1,2,3].includes(preference.target)
   const target = enabled ? preference.target : 3
   const flex = enabled && target===2 && preference.flex===true
   const entries = history.filter(e=>e.date>=monday && e.date<=today && ownerOf(e)===owner)
@@ -55,7 +56,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const remaining = Math.max(0,target-completed.length)
   // Resume at A once after a temporary plan. An old preference must not
   // restart the rotation on every subsequent Monday.
-  const resumeFrom = preference?.week && preference.target && preference.week<monday
+  const resumeFrom = !enabled && preference?.week && preference.target && preference.week<monday
     ? shiftDate(preference.week,7) : null
   const resetRegular = Boolean(resumeFrom && !history.some(e=>
     e.date>=resumeFrom && e.date<=today && ownerOf(e)===owner &&
@@ -75,7 +76,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   }
   const sore=owner==='rene'&&enabled?readSoreness(owner,today):{}
   const recent=owner==='rene'&&enabled?insights({history:history.filter(e=>e.date>=shiftDate(today,-3)),log,owner,ownerOf,from:today,end:today}):{}
-  return {baseDays,lastLift,last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
+  return {repeat,baseDays,lastLift,last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null

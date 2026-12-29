@@ -6,7 +6,7 @@ import { supersetLabel } from '../lib/superset'
 import { orderBlocks } from '../lib/sessionOrder'
 import { useExerciseDrag } from './useExerciseDrag'
 
-export default function ExerciseList({plan,day,steps,progress,stepIndex,phase,doneSteps,hasVideo,onPick,onInfo,activeWorkout=false,sessionLog={},onMove,onResume}){
+export default function ExerciseList({displayReps,plan,day,steps,progress,stepIndex,phase,doneSteps,hasVideo,onPick,onInfo,activeWorkout=false,sessionLog={},onMove,onResume}){
  const blocks=orderBlocks(steps,stepIndex,doneSteps,sessionLog)
  const [controls,setControls]=useState(null)
  const move=(index,direction)=>{setControls(null);onMove(index,direction)}
@@ -40,7 +40,7 @@ export default function ExerciseList({plan,day,steps,progress,stepIndex,phase,do
        return <div key={item.name+'-'+index} className={`stepRow ${state}${movable&&offset===0?' withGrip':''}`}>
         <button className="stepMain" onClick={()=>onPick(index)} onKeyDown={e=>keyboardMove(e,block)} aria-label={movable?item.name+' · Alt und Pfeiltasten zum Sortieren':undefined}>
          <span className="stepIcon">{state==='done'?<CheckCircle2 size={18}/>:<ItemIcon size={18}/>}</span>
-         <span className="stepCopy"><strong>{item.name}{ss&&<em className="ssTag" title="Supersatz">{ss.letter}{ss.pos}</em>}</strong><small>{item.reps}{activeWorkout&&state==='current'?' · Aktuell':doneSteps[index]==='skipped'?' · Übersprungen':''}</small></span>
+         <span className="stepCopy"><strong>{item.name}{ss&&<em className="ssTag" title="Supersatz">{ss.letter}{ss.pos}</em>}</strong><small>{displayReps?.(item) || item.reps}{activeWorkout&&state==='current'?' · Aktuell':doneSteps[index]==='skipped'?' · Übersprungen':''}</small></span>
          <span className="ffDragRowIcons">{hasVideo(item)&&<Video size={15} className="stepVideoIcon"/>}</span>
         </button>
         {movable&&offset===0&&<button type="button" className="ffDragGrip" aria-expanded={expanded}
@@ -62,7 +62,7 @@ export default function ExerciseList({plan,day,steps,progress,stepIndex,phase,do
   </div>
   {activeWorkout&&<button className="ff3Primary ffOrderResume" onClick={onResume}><Play size={18}/> Training fortsetzen</button>}
   {drag&&source&&typeof document!=='undefined'&&createPortal(<div className="ffDragGhost" aria-hidden="true" style={{top:drag.top,left:drag.left,width:drag.width,minHeight:drag.height}}>
-   {steps.slice(source.start,source.end+1).map((item,i)=>{const Icon=TYPE_META[item.type].icon;return <div className="ffDragGhostRow" key={i}><Icon size={20}/><div><strong>{item.name}</strong><small>{item.reps}</small></div><GripVertical size={19}/></div>})}
+   {steps.slice(source.start,source.end+1).map((item,i)=>{const Icon=TYPE_META[item.type].icon;return <div className="ffDragGhostRow" key={i}><Icon size={20}/><div><strong>{item.name}</strong><small>{displayReps?.(item) || item.reps}</small></div><GripVertical size={19}/></div>})}
   </div>,document.body)}
  </aside>
 }

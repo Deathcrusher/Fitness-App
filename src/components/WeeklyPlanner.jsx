@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { CalendarDays, Sparkles, ChevronDown } from 'lucide-react'
 import { estimateMinutes } from '../lib/logStore'
 import { previewWeek } from '../lib/weeklyTraining'
@@ -28,7 +28,7 @@ function WeekComparison({context,plans}) {
   </details>
 }
 
-function Slot({plan, projected, history, pauseSeconds}) {
+export function Slot({plan, projected, history, pauseSeconds}) {
   const {slot, date, owner} = plan.weeklyFor
   const steps = plan.days[0].steps
   const work = steps.filter(s => s.type !== 'warmup')
@@ -62,7 +62,8 @@ export function NextSessions({context,plan,history,pauseSeconds}) {
   </section>
 }
 
-export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,pauseSeconds,renderToday,prepared}){
+export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,pauseSeconds,renderToday,renderFocus,prepared,children}){
+  const panel=useRef(null)
   const meta=prepared?.weeklyFor
   const matching=meta && meta.owner===c.owner && meta.week===c.monday && meta.slot===c.completed.length+1 &&
     meta.target===c.target && Boolean(meta.flex)===c.flex && meta.date>=c.suggested && meta.date<=c.sunday
@@ -79,8 +80,13 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
   const date=chosen>=c.suggested&&chosen<=c.sunday?chosen:c.suggested
   const plans=previewWeek({...c,extras,cardio},builtinPlans[c.owner],date)
   const open=()=>onPrepare(date,extras,cardio)
-  const planner=<details className="planner" data-update-lock={dirty||undefined} open={c.enabled&&!renderToday}>
-    <summary><CalendarDays size={20}/>Wochenplan {c.enabled?'':'anpassen'}<small>{c.flex?'Flex':c.target+'×'}</small><ChevronDown size={18}/></summary>
+  const start=index=>onPrepare(date,extras,cardio,index)
+  const save=()=>{
+    if(panel.current) panel.current.open=false
+    open()
+  }
+  const planner=<details ref={panel} className={renderFocus?"planner focusOptions":"planner"} data-update-lock={dirty||undefined} open={c.enabled&&!renderToday&&!renderFocus}>
+    <summary><CalendarDays size={19}/>{renderFocus?'Plan ändern':c.enabled?'Wochenplan':'Wochenplan anpassen'}<small>{c.flex?'Flex':c.target+'×'}{c.repeat?' pro Woche':''}</small><ChevronDown size={18}/></summary>
     <div className="plannerBody">
       <strong>Wie oft trainierst du diese Woche?</strong>
       <div className="segmented" role="group" aria-label="Trainingseinheiten diese Woche">
@@ -89,11 +95,11 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
       <div className="segmented" style={{gridTemplateColumns:'1fr'}}>
         <button type="button" aria-pressed={c.flex} className={c.flex?'active':''} style={{height:'auto',whiteSpace:'normal',padding:'12px'}} onClick={()=>{setChosen('');onTarget('flex')}}>Flex · Heute sicher, weitere Trainingstage ungewiss</button>
       </div>
-      {c.enabled && <button type="button" className="ff3TextButton" onClick={()=>onTarget(null)}>Wochenplan ausschalten</button>}
+      {c.enabled && !balance && <label className="repeatWeek"><input type="checkbox" checked={c.repeat} onChange={e=>onTarget(c.flex?'flex':c.target,e.target.checked)}/>Jede Woche wiederholen</label>}
       {c.flex ? <p>{c.completed.length ? 'Wochenziel erreicht.'+(c.remaining?' Eine zweite Einheit ist freiwillig.':'') : 'Eine volle Ganzkörpereinheit reicht für dein Wochenziel. FitFlow berücksichtigt die letzten 14 Tage.'}</p>
         : <p><strong>{c.completed.length} / {c.target} Einheiten</strong> · {c.remaining} offen</p>}
       {!c.enabled ? <p className="ff3Note">FitFlow berücksichtigt deine bisherigen Einheiten und passt nur diese Woche an.</p>
-        : !c.remaining ? <p className="ff3Note">Wochenziel erreicht! Nächsten Montag gilt wieder der Grundplan.</p>
+        : !c.remaining ? <p className="ff3Note">Wochenziel erreicht! {c.repeat?'Nächsten Montag beginnt deine neue Woche.':'Nächsten Montag gilt wieder der Grundplan.'}</p>
         : c.suggested>c.sunday ? <p className="ff3Note">Diese Woche bleibt kein weiterer Termin mit einem Erholungstag dazwischen.</p>
         : <>
           <label>Nächster Trainingstag<input type="date" value={date} min={c.suggested} max={c.sunday} onChange={e=>setChosen(e.target.value)}/></label>
@@ -111,11 +117,14 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
           </div>}
           <p className="ff3Note">{balance?'Einheit aufklappen für alle Übungen inklusive Aufwärmen.':'Kurzhanteln & Körpergewicht · 3 Sätze je Übung. Die Vorschau zeigt deine letzten Leistungen und Satzpausen.'}</p>
           {!balance && plans.length>0 && <WeekComparison context={c} plans={plans}/>}
-          {plans.map((p,i)=><Slot key={p.id} plan={p} projected={i>0} history={history} pauseSeconds={pauseSeconds}/>)}
+          {!renderFocus && plans.map((p,i)=><Slot key={p.id} plan={p} projected={i>0} history={history} pauseSeconds={pauseSeconds}/>)}
           {!c.flex && plans.length<c.remaining && <p role="status">Ab diesem Datum passen mit einem Erholungstag dazwischen nur {plans.length} von {c.remaining} offenen Einheiten in diese Woche.{!balance && ' Die Auswahl ist bereits angepasst.'}</p>}
-          {plans.length>0 && <button className="ff3HeroButton" onClick={open}><span className="ff4Play"><Sparkles size={18}/></span>Einheit {plans[0].weeklyFor.slot} öffnen</button>}
+          {plans.length>0 && <button className="ff3HeroButton" onClick={save}><span className="ff4Play"><Sparkles size={18}/></span>{renderFocus?'Zur Einheit':'Einheit '+plans[0].weeklyFor.slot+' öffnen'}</button>}
         </>}
+      {c.enabled && <button type="button" className="ff3TextButton" onClick={()=>onTarget(null)}>Zurück zum Grundplan</button>}
+      {children}
     </div>
   </details>
-  return renderToday ? renderToday({next:plans[0],open,planner}) : planner
+  if(renderFocus) return renderFocus({plans,start,planner})
+  return renderToday ? renderToday({next:plans[0],open,start,planner}) : planner
 }
