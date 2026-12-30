@@ -101,6 +101,7 @@ import { newlyUnlocked } from './lib/achievements'
 import { workoutMuscles } from './lib/muscles'
 import { afterRest, partnerAfter, supersetLabel, upcoming } from './lib/superset'
 import { loadBody, removeBody, saveBody, upsertBody } from './lib/bodyStore'
+import ConnieMovement from './components/ConnieMovement'
 import BodyCard from './components/BodyCard'
 import { isMaintenance, fitnessBadge } from './lib/fitnessGoals'
 import { prefetchMedia } from './lib/backup'
@@ -347,7 +348,7 @@ export default function App() {
     }
   },[today])
   const finishEntry = tab==='training' ? personalHistory.find(e=>e.key===today+':'+sessionKey) : lastWorkout
-  const cardioPanel = !activeWorkout && finishEntry?.date===today && finishEntry.owner===currentOwner && finishEntry.key && (
+  const cardioPanel = !activeWorkout && !(maintenance && finishEntry?.weeklyFor) && finishEntry?.date===today && finishEntry.owner===currentOwner && finishEntry.key && (
     <CardioFinish key={finishEntry.key} entry={finishEntry} onSave={seconds=>{
       const stamp=new Date().toISOString()
       setHistory(rows=>attachCardio(rows,finishEntry.key,currentOwner,seconds,stamp))
@@ -369,18 +370,18 @@ export default function App() {
     if (!['rene','connie'].includes(currentOwner)) return null
     return weeklyContext({
       owner:currentOwner, today, history:personalHistory, customPlans, basePlan:builtinPlans[currentOwner],
-      log, ownerOf:e=>ownerOfEntry(e,customPlans), preference:weekPlans[currentOwner], prepared:plan.weeklyFor
+      log, ownerOf:e=>ownerOfEntry(e,customPlans), preference:weekPlans[currentOwner]
     })
     // Returning from Statistics must also refresh soreness feedback stored by MuscleMap.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab, plan.weeklyFor])
+  }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab])
   const personalPlan = weekly?.enabled
   const planGoal = weekly?.enabled ? weekly.goal : goal
   const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
   const weeklyStartBlocked = Boolean(plan.weeklyFor && (
     !weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.week!==weekly.monday ||
     plan.weeklyFor.date!==today || today<weekly.earliest || Boolean(plan.weeklyFor.flex)!==weekly.flex ||
-    plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.nextSlot ||
+    plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1 ||
     (currentOwner==='rene' && plan.version!==strengthVersion)
   ))
   const smart = activeWorkout || weekly?.enabled ? null : smartContext({
@@ -764,7 +765,7 @@ export default function App() {
 
   function changeWeekTarget(target,repeat=weekly?.repeat) {
     if (activeWorkout || !weekly) return
-    setWeekPlans(old=>({...old,[currentOwner]:{...(maintenance && old[currentOwner]?.balanceWeek?{balanceWeek:true}:{}),...(maintenance && old[currentOwner]?.cardioBySlot ? {cardioBySlot:old[currentOwner].cardioBySlot}:{}),week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
+    setWeekPlans(old=>({...old,[currentOwner]:{...(maintenance && old[currentOwner]?.cardioBySlot ? {cardioBySlot:old[currentOwner].cardioBySlot}:{}),week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
     if (plan.weeklyFor || maintenance) setPerson(currentOwner)
     setAlternateProgram(null)
   }
@@ -1047,7 +1048,6 @@ export default function App() {
           {tab === 'heute' && currentOwner === 'rene' && <Creatine/>}
           {tab === 'heute' && cardioPanel}
           {tab === 'heute' && <HomeStudio
-            movement={movement} onMove={row=>setMovement(prev=>({...prev,[row.id]:row}))}
             key={currentOwner+today} owner={currentOwner} ownerName={ownerName} ownerOf={ownerOf}
             dumbbells={gear.dumbbells} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day}
             history={personalHistory} log={log} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds}
@@ -1068,7 +1068,7 @@ export default function App() {
             <button type="button" className="ff3HeroButton" onClick={()=>setPerson(currentOwner)}>Zum persönlichen Wochenplan</button>}
           {focusedTraining ? <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly}
             onTarget={changeWeekTarget} onCardio={changeCardio} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}
-            renderFocus={props=><TrainingFocus {...props} movement={movement} onMove={row=>setMovement(prev=>({...prev,[row.id]:row}))} listOnly={tab==='uebungen'} context={weekly} log={log} history={personalHistory}
+            renderFocus={props=><TrainingFocus {...props} listOnly={tab==='uebungen'} context={weekly} log={log} history={personalHistory}
               pauseSeconds={pauseSeconds} dumbbells={gear.dumbbells}/>}>
             <details className="morePlans"><summary>Andere Programme</summary>{picker}</details>
           </WeeklyPlanner> : picker}
@@ -1360,6 +1360,10 @@ export default function App() {
                 onSave={(date, values) => setBody((b) => upsertBody(b, currentOwner, date, values))}
                 onRemove={(date) => setBody((b) => removeBody(b, currentOwner, date))}
               />
+              {maintenance && <details className="ff3Panel">
+                <summary>Weitere Aktivitäten</summary>
+                <ConnieMovement today={today} monday={weekly.monday} entries={movement} onMove={row=>setMovement(prev=>({...prev,[row.id]:row}))}/>
+              </details>}
             </ProgressCalendar>
           )}
 

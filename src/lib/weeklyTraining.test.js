@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { builtinPlans, warmupSteps } from './plans'
-import { balanceSchedule, balanceCardio, cardioForSlot, showWeeklyScreen, refreshFlexPreview, weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
+import { balanceCardio, cardioForSlot, showWeeklyScreen, refreshFlexPreview, weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
 import { musclesOf, addMuscles, plannedSets } from './muscles'
 const basePlan=builtinPlans.rene
 const monday='2026-12-07'
@@ -126,37 +126,20 @@ describe('flexible week',()=>{
 describe('Connie weekly training',()=>{
   const base=builtinPlans.connie
   const context=(target=2,history=[])=>weeklyContext({owner:'connie',today:monday,history,basePlan:base,ownerOf:e=>e.owner,preference:{week:monday,target,flex:target===2}})
-  const rotation=(today=monday,history=[],prepared)=>weeklyContext({owner:'connie',today,history,prepared,basePlan:base,ownerOf:e=>e.owner,preference:{week:monday,target:2,repeat:true,balanceWeek:true}})
-  it('schedules the recurring Monday and Thursday strength workouts with graded cardio',()=>{
-    for(const start of [monday,'2027-01-04']){
-      const c=rotation(start)
-      const plans=previewWeek(c,base)
-      const week=balanceSchedule(c,plans)
-      expect(plans.map(p=>p.weeklyFor.date)).toEqual([week[0].date,week[3].date])
-      expect(plans.map(p=>p.days[0].steps.at(-1).durationSec)).toEqual([1800,1200])
-      expect(week.map(day=>day.items[0]?.minutes||0)).toEqual([30,20,0,20,20,30,0])
-      expect(week[5].items[0].choices).toEqual(['Hometrainer','Laufband'])
-      expect(previewWeek({...c,easy:true},base)[0].days[0].steps.at(-1).durationSec).toBe(300)
-    }
-  })
-  it('does not make up skipped strength days and supports moving the next session',()=>{
-    const wed=rotation('2026-12-09')
-    expect(wed).toMatchObject({nextSlot:2,completed:[],remaining:1,suggested:'2026-12-10'})
-    const plans=previewWeek(wed,base)
-    expect(plans).toHaveLength(1)
-    expect(plans[0].days[0].focus).toBe('Ganzkörper B & Hula Hoop')
-    const done={owner:'connie',date:'2026-12-10',strengthExercises:5,weeklyFor:plans[0].weeklyFor}
-    expect(rotation('2026-12-10',[done]).remaining).toBe(0)
-    expect(rotation('2026-12-11').remaining).toBe(0)
-    expect(rotation('2026-12-08',[],{...plans[0].weeklyFor,slot:1,date:'2026-12-08'}).nextSlot).toBe(1)
-    expect(rotation('2026-12-08',[{...done,date:monday,weeklyFor:{...done.weeklyFor,slot:1}}]).suggested).toBe('2026-12-10')
-  })
-  it('credits only logged movement outside the strength count',()=>{
-    const c=rotation('2026-12-12')
-    const row={owner:'connie',date:'2026-12-12',minutes:15,activity:'Laufband'}
-    const week=balanceSchedule(c,[],{a:row,b:{...row,activity:'Hometrainer'},c:{...row,owner:'rene'},d:{...row,deleted:true}})
-    expect(week[5].items[0]).toMatchObject({done:true,logged:30})
-    expect(c.completed).toEqual([])
+  it('keeps both cardio blocks inside two full-body sessions on a midweek start and rollover',()=>{
+    const preference={week:'2026-12-28',repeat:true,target:2,flex:false,cardioBySlot:{1:{mode:'bike',minutes:30},2:{mode:'hoop',minutes:20}}}
+    const sessions=(today,history=[])=>previewWeek(weeklyContext({owner:'connie',today,history,basePlan:base,ownerOf:e=>e.owner,preference}),base)
+    const plans=sessions('2026-12-30')
+    expect(plans.map(p=>p.weeklyFor.date)).toEqual(['2026-12-30','2027-01-01'])
+    const steps=plans.map(p=>p.days[0].steps)
+    const strength=steps.map(day=>day.filter(s=>['lower','upper','core'].includes(s.type)))
+    expect(strength.map(day=>day.length)).toEqual([5,6])
+    expect(strength.flat().every(s=>plannedSets(s)===2)).toBe(true)
+    expect(steps.map(day=>day.filter(s=>s.type==='cardio').map(s=>[s.move,s.durationSec]))).toEqual([[['bike',1800]],[['hulaHoop',1200]]])
+    const completed=plans.map(p=>({owner:'connie',date:p.weeklyFor.date,programId:'connie',strengthExercises:5}))
+    expect(sessions('2026-12-31',completed.slice(0,1)).map(p=>p.weeklyFor.slot)).toEqual([2])
+    expect(sessions('2027-01-02',completed)).toHaveLength(0)
+    expect(sessions('2027-01-04',completed).map(p=>p.days[0].steps.at(-1).move)).toEqual(['bike','hulaHoop'])
   })
   it('keeps strength presets separate and includes timed cardio',()=>{
     const c=context()

@@ -19,7 +19,7 @@ export function daySummary({today, weekly, builtin, goal=3, active, next, histor
   if (goalMet && date<=weekly.sunday) date=shiftDate(weekly.sunday,1)
   if (!adaptive && done && date===today) date=shiftDate(today,1)
   const state = active ? 'active' : done ? 'done' : !date ? 'finished'
-    : goalMet ? 'goal' : (weekly?.balanceWeek?weekly.earliestDate:suggested)>today ? 'rest' : date>today ? 'planned' : 'training'
+    : goalMet ? 'goal' : suggested>today ? 'rest' : date>today ? 'planned' : 'training'
   const sore=readSoreness(owner,today)
   // The longest recovery estimate in insights is four calendar days.
   const from=shiftDate(today,-3)

@@ -38,3 +38,9 @@
 
 .ff3App .focusChoice button{min-width:0;white-space:normal;overflow-wrap:anywhere;align-content:start;height:auto}
 .focusChoice button>span{line-height:1.35;font-size:13px;font-weight:600}
+
+.ff3App .twoSessions .focusChoice button{gap:4px;padding:13px 10px;justify-items:center;align-content:center;text-align:center;min-height:70px}
+.twoSessions .focusChoice small{font-size:12px;line-height:1.35}
+.ff3App .twoSessions .focusList .cardioStep{color:var(--accent-strong)}
+.ff3App .twoSessions .focusList .cardioStep span{background:var(--accent-strong);color:var(--surface)}
+.twoSessions .focusHero p+p{margin-top:8px;opacity:.85}

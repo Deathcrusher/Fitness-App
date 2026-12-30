@@ -22,7 +22,7 @@ function coverage(basePlan, target, actual) {
   return { deficits, priorities }
 }
 
-export function weeklyContext({ owner, today, history, customPlans = {}, basePlan, log = {}, ownerOf, preference, prepared }) {
+export function weeklyContext({ owner, today, history, customPlans = {}, basePlan, log = {}, ownerOf, preference }) {
   const monday = mondayOf(today), sunday = shiftDate(monday,6)
   // Older devices may not yet have received the profile's saved weekly preference.
   if(owner==='connie' && !preference) preference={week:monday,target:2,repeat:true}
@@ -54,18 +54,8 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   const {deficits, priorities} = coverage(basePlan, target, actual)
   const last = history.filter(e=>e.date<=today && ownerOf(e)===owner && (e.strengthExercises>0 || (e.muscles ? Object.values(e.muscles).some(v=>v>0) : e.sets>0))).map(e=>e.date).sort().at(-1)
   const earliest = last ? shiftDate(last,2) : today
-  const balanceWeek=owner==='connie' && enabled && target===2 && !flex && preference?.balanceWeek===true
-  const earliestDate=earliest>today ? earliest : today
-  const thursday=shiftDate(monday,3)
-  // Never create a completion or an extra catch-up workout for a missed Monday.
-  const secondDone=balanceWeek && main.some(e=>e.weeklyFor?.slot===2 || (e.date>=thursday && !e.weeklyFor?.slot))
-  const booked=balanceWeek && prepared?.balanceWeek && prepared.owner===owner && prepared.week===monday &&
-    prepared.target===2 && !prepared.flex && prepared.date>=earliestDate && prepared.date<=sunday &&
-    (prepared.slot===2 || (prepared.slot===1 && !completed.length))
-  const nextSlot=booked ? prepared.slot : balanceWeek && !completed.length && today>monday ? 2 : completed.length+1
-  const plannedDate=booked?prepared.date:nextSlot===1?monday:thursday
-  const suggested=balanceWeek && plannedDate>earliestDate ? plannedDate : earliestDate
-  const remaining=secondDone || (balanceWeek && !booked && today>thursday) ? 0 : Math.max(0,target-nextSlot+1)
+  const suggested = earliest>today ? earliest : today
+  const remaining = Math.max(0,target-completed.length)
   // Resume at A once after a temporary plan. An old preference must not
   // restart the rotation on every subsequent Monday.
   const resumeFrom = !enabled && preference?.week && preference.target && preference.week<monday
@@ -88,7 +78,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   }
   const sore=owner==='rene'&&enabled?readSoreness(owner,today):{}
   const recent=owner==='rene'&&enabled?insights({history:history.filter(e=>e.date>=shiftDate(today,-3)),log,owner,ownerOf,from:today,end:today}):{}
-  return {balanceWeek,nextSlot,earliestDate,doneSlots:balanceWeek?Object.fromEntries(main.map(e=>[e.weeklyFor?.slot||(e.date>=thursday?2:1),e.date])):{},cardioBySlot:owner==='connie'?preference?.cardioBySlot:undefined,repeat,baseDays,lastLift,last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
+  return {cardioBySlot:owner==='connie'?preference?.cardioBySlot:undefined,repeat,baseDays,lastLift,last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null
@@ -114,9 +104,8 @@ export function previewWeek(context, basePlan, date = context.suggested, current
       lastLift[liftName(step.name)]=date
       addMuscles(actual, musclesOf(step), plannedSets(step))
     }
-    const restEnd=shiftDate(date,2)
-    const next=c.balanceWeek && restEnd<shiftDate(c.monday,3)?shiftDate(c.monday,3):restEnd
-    c = {...c, nextSlot:plan.weeklyFor.slot+1, easy:false, actual, lastLift, baseDays, ...coverage(basePlan, c.target, actual),
+    const next = shiftDate(date, 2)
+    c = {...c, easy:false, actual, lastLift, baseDays, ...coverage(basePlan, c.target, actual),
       completed:[...c.completed, date], remaining:c.remaining-1,
       earliest:next, suggested:next, today:date}
     date = next
@@ -136,8 +125,7 @@ export function cardioForSlot(c,slot){
   const key=mode==='ride'?'bike':Object.hasOwn(balanceCardio,mode)?mode:
     c.target===2 && !c.flex && slot===1?'bike':'hoop'
   const option=balanceCardio[key]
-  const defaultMinutes=c.balanceWeek && slot===1 && key==='bike'?30:option.minutes
-  return {...option,key,minutes:cardioMinutes.includes(saved?.minutes)?saved.minutes:defaultMinutes}
+  return {...option,key,minutes:cardioMinutes.includes(saved?.minutes)?saved.minutes:option.minutes}
 }
 
 export function showWeeklyScreen({owner,enabled,builtin,weeklyFor,alternate}){
@@ -147,7 +135,7 @@ export function showWeeklyScreen({owner,enabled,builtin,weeklyFor,alternate}){
 
 // Keep maintenance sessions independent of strength presets.
 function balanceSession(c,base,date){
-  const slot=c.nextSlot??c.completed.length+1
+  const slot=c.completed.length+1
   const pool=base.days.flatMap(d=>d.steps)
   const load=m=>(c.actual[m]||0)+(c.prior[m]||0)*0.25
   const cardioDay=c.target===3 && slot===2
@@ -175,7 +163,7 @@ function balanceSession(c,base,date){
   const minutes=easy?5:normalMinutes
   const cardio={type:'cardio',name,move,
     detail:'Beginne locker. Wähle ein Tempo, bei dem du noch sprechen kannst.',durationSec:minutes*60,reps:minutes+' Min'}
-  const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot,flex:c.flex,...(c.balanceWeek?{balanceWeek:true}:{}),...(easy?{easy:true}:{})}
+  const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot,flex:c.flex,...(easy?{easy:true}:{})}
   const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,move,minutes].join('-')+(easy?'-easy':'')
   return {id,owner:c.owner,name:'Fit & Straff',title:'Kraft & Ausdauer',accent:base.accent,equipment:base.equipment,weeklyFor,
     days:[{title:c.flex?(slot===1?'Flex · Ganzkörper':'Flex · Freiwillige Einheit'):'Einheit '+slot+' / '+c.target,
@@ -204,30 +192,4 @@ export function refreshFlexPreview(plans,saved,today,base){
   addReverseCurls(steps,base)
   if(steps.length===day.steps.length)return plans
   return {...plans,[saved.person]:{...plan,days:[{...day,steps}]}}
-}
-
-// Strength comes from the workout history. Extra minutes only come from the movement diary.
-export function balanceSchedule(c,plans=[],entries={}){
-  const week=Array.from({length:7},(_,i)=>({
-    date:shiftDate(c.monday,i),items:[],
-  }))
-  const rows=Object.values(entries).filter(row=>row.owner===c.owner && !row.deleted && row.date<=c.today)
-  for(const slot of [1,2]){
-    const template=cardioForSlot(c,slot)
-    const plan=plans.find(p=>p.weeklyFor.slot===slot)
-    const step=plan?.days[0].steps.at(-1)
-    const done=c.doneSlots?.[slot]
-    const date=done||plan?.weeklyFor.date||week[slot===1?0:3].date
-    const day=week.find(d=>d.date===date)
-    day?.items.push({slot,label:'Ganzkörper '+(slot===1?'A':'B'),
-      activity:step?.name||template.name,minutes:step?step.durationSec/60:template.minutes,
-      optional:!!step?.optional,done:!!done})
-  }
-  for(const [index,minutes,choices] of [[1,20,['Spaziergang']],[4,20,['Spaziergang']],[5,30,['Hometrainer','Laufband']]]){
-    const day=week[index]
-    const matching=rows.filter(row=>row.date===day.date && choices.includes(row.activity))
-    const logged=matching.reduce((n,r)=>n+Number(r.minutes),0)
-    day.items.push({choices,minutes,logged,done:logged>=minutes,label:choices.join(' oder ')})
-  }
-  return week
 }
