@@ -53,7 +53,7 @@ export function Slot({plan, projected, history, pauseSeconds}) {
 export function NextSessions({context,plan,history,pauseSeconds}) {
   const meta = plan?.weeklyFor
   if (!meta || !context?.enabled || context.remaining < 2 || meta.week!==context.monday ||
-    meta.slot!==context.completed.length+1 || Boolean(meta.flex)!==context.flex || meta.target!==context.target) return null
+    meta.slot!==context.nextSlot || Boolean(meta.flex)!==context.flex || meta.target!==context.target) return null
   const future = previewWeek({...context,easy:meta.easy},builtinPlans[context.owner],meta.date,plan).slice(1)
   if (!future.length) return null
   return <section className="weekAhead" aria-label="Weitere Einheiten">
@@ -65,8 +65,9 @@ export function NextSessions({context,plan,history,pauseSeconds}) {
 export default function WeeklyPlanner({context:c,onTarget,onCardio,onPrepare,history,pauseSeconds,renderToday,renderFocus,prepared,children}){
   const panel=useRef(null)
   const meta=prepared?.weeklyFor
-  const matching=meta && meta.owner===c.owner && meta.week===c.monday && meta.slot===c.completed.length+1 &&
-    meta.target===c.target && Boolean(meta.flex)===c.flex && meta.date>=c.suggested && meta.date<=c.sunday
+  const minDate=c.balanceWeek?c.earliestDate:c.suggested
+  const matching=meta && (!c.balanceWeek || meta.balanceWeek) && meta.owner===c.owner && meta.week===c.monday && meta.slot===c.nextSlot &&
+    meta.target===c.target && Boolean(meta.flex)===c.flex && meta.date>=minDate && meta.date<=c.sunday
   const initial=matching ? prepared.days[0].steps : []
   const initialDate=matching ? meta.date : ''
   const initialExtras=c.flex && matching && meta.slot===1 ? meta.extras ?? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : []
@@ -74,11 +75,11 @@ export default function WeeklyPlanner({context:c,onTarget,onCardio,onPrepare,his
   const balance=c.owner==='connie'
   const initialEasy=Boolean(balance && matching && meta.easy)
   const [easySlot,setEasySlot]=useState(initialEasy?meta.slot:null)
-  const easy=balance && easySlot===c.completed.length+1
+  const easy=balance && easySlot===c.nextSlot
   const [extras,setExtras]=useState(initialExtras)
   const dirty=easy!==initialEasy || chosen!==initialDate ||
     extras.length!==initialExtras.length || extras.some(name=>!initialExtras.includes(name))
-  const date=chosen>=c.suggested&&chosen<=c.sunday?chosen:c.suggested
+  const date=chosen>=minDate&&chosen<=c.sunday?chosen:c.suggested
   const plans=previewWeek({...c,extras,easy},builtinPlans[c.owner],date)
   const open=()=>onPrepare(date,extras,undefined,easy)
   const start=index=>onPrepare(date,extras,index,easy)
@@ -100,16 +101,16 @@ export default function WeeklyPlanner({context:c,onTarget,onCardio,onPrepare,his
       {c.flex ? <p>{c.completed.length ? 'Wochenziel erreicht.'+(c.remaining?' Eine zweite Einheit ist freiwillig.':'') : 'Eine volle Ganzkörpereinheit reicht für dein Wochenziel. FitFlow berücksichtigt die letzten 14 Tage.'}</p>
         : <p><strong>{c.completed.length} / {c.target} Einheiten</strong> · {c.remaining} offen</p>}
       {!c.enabled ? <p className="ff3Note">FitFlow berücksichtigt deine bisherigen Einheiten und passt nur diese Woche an.</p>
-        : !c.remaining ? <p className="ff3Note">Wochenziel erreicht! {c.repeat?'Nächsten Montag beginnt deine neue Woche.':'Nächsten Montag gilt wieder der Grundplan.'}</p>
+        : !c.remaining ? <p className="ff3Note">{c.completed.length>=c.goal?'Wochenziel erreicht!':'Diese Woche ist keine weitere Krafteinheit geplant.'} {c.repeat?'Nächsten Montag beginnt deine neue Woche.':'Nächsten Montag gilt wieder der Grundplan.'}</p>
         : c.suggested>c.sunday ? <p className="ff3Note">Diese Woche bleibt kein weiterer Termin mit einem Erholungstag dazwischen.</p>
         : <>
-          <label>Nächster Trainingstag<input type="date" value={date} min={c.suggested} max={c.sunday} onChange={e=>setChosen(e.target.value)}/></label>
+          <label>Nächster Trainingstag<input type="date" value={date} min={minDate} max={c.sunday} onChange={e=>setChosen(e.target.value)}/></label>
           {balance && <div>
-            <label className="repeatWeek"><input type="checkbox" checked={easy} onChange={event=>setEasySlot(event.target.checked?c.completed.length+1:null)}/>Wenig Energie · nur diese Einheit</label>
+            <label className="repeatWeek"><input type="checkbox" checked={easy} onChange={event=>setEasySlot(event.target.checked?c.nextSlot:null)}/>Wenig Energie · nur diese Einheit</label>
             <p className="ff3Note">{easy?'Für die nächste Einheit gilt nur ein Satz pro Übung und fünf Minuten freiwillige Ausdauer.':'Zwei Sätze je Kraftübung. Wähle die Ausdauer für jeden Trainingstag.'}</p>
-            {Array.from({length:c.remaining},(_,i)=>c.completed.length+i+1).map(slot=>{
+            {Array.from({length:c.remaining},(_,i)=>c.nextSlot+i).map(slot=>{
               const {key,minutes}=cardioForSlot(c,slot)
-              const short=easy && slot===c.completed.length+1
+              const short=easy && slot===c.nextSlot
               return <div key={slot} className="balanceOptions">
                 <strong>Einheit {slot} · {short?'5 Min optional':minutes+' Min'}</strong>
                 <div role="group" aria-label={'Gerät für Einheit '+slot}>
@@ -140,6 +141,6 @@ export default function WeeklyPlanner({context:c,onTarget,onCardio,onPrepare,his
       {children}
     </div>
   </details>
-  if(renderFocus) return renderFocus({plans,start,planner,easy,toggleEasy:()=>setEasySlot(easy?null:c.completed.length+1)})
-  return renderToday ? renderToday({next:plans[0],open,start,planner}) : planner
+  if(renderFocus) return renderFocus({plans,start,planner,easy,toggleEasy:()=>setEasySlot(easy?null:c.nextSlot)})
+  return renderToday ? renderToday({next:plans[0],plans,open,start,planner}) : planner
 }

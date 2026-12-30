@@ -4,10 +4,11 @@ import { prescription } from '../lib/liftPrescription'
 import { estimateMinutes } from '../lib/logStore'
 import { plannedSets } from '../lib/muscles'
 import ExerciseSheet from './ExerciseSheet'
+import { BalanceSchedule } from './ConnieMovement'
 import { Slot } from './WeeklyPlanner'
 import './trainingFocus.css'
 
-export default function TrainingFocus({plans,context,log,history,pauseSeconds,dumbbells,planner,start,listOnly,easy,toggleEasy}) {
+export default function TrainingFocus({plans,context,log,history,pauseSeconds,dumbbells,planner,start,listOnly,easy,toggleEasy,movement,onMove}) {
   const [detail,setDetail]=useState(null)
   const balance=context.owner==='connie'
   const [preview,setPreview]=useState(null)
@@ -67,7 +68,8 @@ export default function TrainingFocus({plans,context,log,history,pauseSeconds,du
         onStart={today?()=>start(detail.index):null}/>}
     </> : <article className="focusHero">
       <h2>{done?'Wochenziel erreicht':'Erholung eingeplant'}</h2>
-      <p>{done?'Deine Einheiten sind geschafft.':'Mit einem Pausentag passt diese Woche keine weitere Einheit mehr.'} Am Montag beginnt die neue Woche.</p>
+      <p>{done?'Deine Einheiten sind geschafft.':context.balanceWeek?'Diese Woche ist keine weitere Krafteinheit geplant.':'Mit einem Pausentag passt diese Woche keine weitere Einheit mehr.'} Am Montag beginnt die neue Woche.</p>
     </article>}
+    {!listOnly && context.balanceWeek && <BalanceSchedule context={context} entries={movement} onMove={onMove} plans={plans}/>}
   </section>
 }

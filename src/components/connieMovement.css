@@ -7,3 +7,14 @@
 .connieMotion details{font-size:14px}
 .connieMotion details div{justify-content:space-between;margin-top:5px}
 .connieMotion details button{flex:none;width:44px}
+
+.ff3App .balanceSchedule{display:grid;min-width:0;gap:8px;order:-2}
+.balanceSchedule h2,.balanceSchedule p,.balanceSchedule ol{margin:0;padding:0}
+.balanceSchedule h2{font-size:19px}
+.balanceSchedule li{display:grid;grid-template-columns:46px minmax(0,1fr);align-items:start;gap:8px;border-top:1px solid var(--line);padding:11px 6px;font-size:14px}
+.balanceSchedule li[aria-current=date]{background:var(--accent-soft);border-radius:13px;border-color:transparent}
+.balanceSchedule li[aria-current=date]>strong{color:var(--accent-strong)}
+.balanceSchedule small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.balanceSchedule li div+div{margin-top:7px}
+.ff3App .balanceSchedule button{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;margin-top:7px;padding:8px;min-height:44px;white-space:normal;height:auto;color:var(--accent-strong);background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:13px;font-weight:650}
+.ff3App .trainingFocus .balanceSchedule{order:initial}

@@ -369,18 +369,18 @@ export default function App() {
     if (!['rene','connie'].includes(currentOwner)) return null
     return weeklyContext({
       owner:currentOwner, today, history:personalHistory, customPlans, basePlan:builtinPlans[currentOwner],
-      log, ownerOf:e=>ownerOfEntry(e,customPlans), preference:weekPlans[currentOwner]
+      log, ownerOf:e=>ownerOfEntry(e,customPlans), preference:weekPlans[currentOwner], prepared:plan.weeklyFor
     })
     // Returning from Statistics must also refresh soreness feedback stored by MuscleMap.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab])
+  }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab, plan.weeklyFor])
   const personalPlan = weekly?.enabled
   const planGoal = weekly?.enabled ? weekly.goal : goal
   const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
   const weeklyStartBlocked = Boolean(plan.weeklyFor && (
     !weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.week!==weekly.monday ||
     plan.weeklyFor.date!==today || today<weekly.earliest || Boolean(plan.weeklyFor.flex)!==weekly.flex ||
-    plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.completed.length+1 ||
+    plan.weeklyFor.target!==weekly.target || plan.weeklyFor.slot!==weekly.nextSlot ||
     (currentOwner==='rene' && plan.version!==strengthVersion)
   ))
   const smart = activeWorkout || weekly?.enabled ? null : smartContext({
@@ -764,7 +764,7 @@ export default function App() {
 
   function changeWeekTarget(target,repeat=weekly?.repeat) {
     if (activeWorkout || !weekly) return
-    setWeekPlans(old=>({...old,[currentOwner]:{...(maintenance && old[currentOwner]?.cardioBySlot ? {cardioBySlot:old[currentOwner].cardioBySlot}:{}),week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
+    setWeekPlans(old=>({...old,[currentOwner]:{...(maintenance && old[currentOwner]?.balanceWeek?{balanceWeek:true}:{}),...(maintenance && old[currentOwner]?.cardioBySlot ? {cardioBySlot:old[currentOwner].cardioBySlot}:{}),week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
     if (plan.weeklyFor || maintenance) setPerson(currentOwner)
     setAlternateProgram(null)
   }
@@ -1068,7 +1068,7 @@ export default function App() {
             <button type="button" className="ff3HeroButton" onClick={()=>setPerson(currentOwner)}>Zum persönlichen Wochenplan</button>}
           {focusedTraining ? <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly}
             onTarget={changeWeekTarget} onCardio={changeCardio} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}
-            renderFocus={props=><TrainingFocus {...props} listOnly={tab==='uebungen'} context={weekly} log={log} history={personalHistory}
+            renderFocus={props=><TrainingFocus {...props} movement={movement} onMove={row=>setMovement(prev=>({...prev,[row.id]:row}))} listOnly={tab==='uebungen'} context={weekly} log={log} history={personalHistory}
               pauseSeconds={pauseSeconds} dumbbells={gear.dumbbells}/>}>
             <details className="morePlans"><summary>Andere Programme</summary>{picker}</details>
           </WeeklyPlanner> : picker}
