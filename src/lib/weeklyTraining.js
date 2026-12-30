@@ -103,7 +103,7 @@ export function previewWeek(context, basePlan, date = context.suggested, current
       addMuscles(actual, musclesOf(step), plannedSets(step))
     }
     const next = shiftDate(date, 2)
-    c = {...c, actual, lastLift, baseDays, ...coverage(basePlan, c.target, actual),
+    c = {...c, easy:false, actual, lastLift, baseDays, ...coverage(basePlan, c.target, actual),
       completed:[...c.completed, date], remaining:c.remaining-1,
       earliest:next, suggested:next, today:date}
     date = next
@@ -136,21 +136,28 @@ function balanceSession(c,base,date){
     : ['Ausfallschritte','Rudern mit Hanteln','Brustdrücken am Boden','Glute Bridge','Schulterdrücken','Bicycle Crunches'])
     : cardioDay ? ['Glute Bridge','Plank','Bicycle Crunches']
     : [legs,'Rudern mit Hanteln',push,'Glute Bridge',core]
-  const work=names.map(name=>{
+  const easy=Boolean(c.easy)
+  const work=easy ? [
+    {type:'lower',name:'Kniebeugen zum Stuhl',detail:'Stabilen Stuhl ohne Rollen verwenden. Langsam absetzen und wieder aufstehen.'},
+    {type:'upper',name:'Wandliegestütze',detail:'Hände auf Brusthöhe an der Wand. Mit kleinem Abstand beginnen.'},
+    pool.find(s=>s.name==='Rudern mit Hanteln'),
+    pool.find(s=>s.name==='Glute Bridge')
+  ].map(s=>({...s,sets:1,reps:'1 x 5-6',gentle:true})) : names.map(name=>{
     const step=pool.find(s=>s.name===name)
     const per=name==='Plank'?'20-30 Sek':name==='Ausfallschritte'?'8 je Bein':name==='Russian Twists'||name==='Bicycle Crunches'?'12 gesamt':'8-12'
     return {...step,sets:2,reps:'2 x '+per,lastPerformance:c.previous[name]}
   })
-  const {name,move,minutes}=balanceCardio[c.cardio]||balanceCardio.hoop
+  const {name,move,minutes:normalMinutes}=balanceCardio[c.cardio]||balanceCardio.hoop
+  const minutes=easy?5:normalMinutes
   const cardio={type:'cardio',name,move,
     detail:'Beginne locker. Wähle ein Tempo, bei dem du noch sprechen kannst.',durationSec:minutes*60,reps:minutes+' Min'}
-  const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot,flex:c.flex}
-  const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,move==='bike' && minutes===20?'ride':move].join('-')
+  const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot,flex:c.flex,...(easy?{easy:true,cardio:c.cardio||'hoop'}:{})}
+  const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,move==='bike' && minutes===20?'ride':move].join('-')+(easy?'-easy':'')
   return {id,owner:c.owner,name:'Fit & Straff',title:'Kraft & Ausdauer',accent:base.accent,equipment:base.equipment,weeklyFor,
     days:[{title:c.flex?(slot===1?'Flex · Ganzkörper':'Flex · Freiwillige Einheit'):'Einheit '+slot+' / '+c.target,
-      focus:(paired?(slot===1?'Ganzkörper A':'Ganzkörper B'):cardioDay?'Rumpf':'Ganzkörper')+' & '+cardio.name,
-      tone:'Zwei ruhige Sätze pro Übung. Behalte dein gewohntes Gewicht, solange die Bewegung sauber bleibt.',
-      steps:[...warmupSteps(),...work,cardio]}]}
+      focus:(easy?'Sanfter Einstieg':paired?(slot===1?'Ganzkörper A':'Ganzkörper B'):cardioDay?'Rumpf':'Ganzkörper')+' & '+cardio.name,
+      tone:easy?'Ein lockerer Durchgang. Pausen nach Bedarf, Ausdauer ist freiwillig.':'Zwei ruhige Sätze pro Übung. Behalte dein gewohntes Gewicht, solange die Bewegung sauber bleibt.',
+      steps:[...(easy?warmupSteps().slice(0,3):warmupSteps()),...work,easy?{...cardio,optional:true,gentle:true}:cardio]}]}
 }
 
 function addReverseCurls(steps,base){

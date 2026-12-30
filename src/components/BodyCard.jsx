@@ -68,7 +68,10 @@ function WeightGoal({goal,entries,today,onSave}) {
   const recent=weights.filter(p=>p.date>=shiftDate(today,-6))
   const mean=recent.length ? recent.reduce((n,p)=>n+p.value,0)/recent.length : null
   const last=weights.at(-1)
+  const waist=seriesOf(entries,'waist').filter(p=>p.date<=today)
+  const change=changeOver(waist,30,today)
   return <section aria-label="Persönliches Gewichtsziel" style={{margin:'12px 0',padding:'12px 0',borderBlock:'1px solid #8884'}}>
+    <p className="chartNote">{waist.length ? 'Bauchumfang '+fmtNum(waist.at(-1).value)+' cm'+(change?' · '+(change.diff>0?'+':'')+fmtNum(change.diff)+' cm seit '+fmtDate(change.since):'') : 'Optional kannst du den Bauchumfang unter „Eintragen“ mitverfolgen.'}</p>
     <strong>{goal.heightCm} cm · {last ? fmtNum(last.value)+' kg zuletzt' : 'Noch kein Gewicht'}</strong>
     <p className="chartNote">{recent.length>=2 ? '7-Tage-Mittel '+fmtNum(Math.round(mean*10)/10)+' kg ('+recent.length+' Messungen) · ' : ''}
       {goal.targetKg ? 'Wunschgewicht '+fmtNum(goal.targetKg)+' kg' : 'Kein Gewichtsziel'}</p>

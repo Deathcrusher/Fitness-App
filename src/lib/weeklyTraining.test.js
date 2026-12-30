@@ -142,6 +142,15 @@ describe('Connie weekly training',()=>{
     const c=context(2,[{owner:'connie',date:monday,programId:'connie',strengthExercises:5}])
     expect(c.suggested).toBe('2026-12-09')
   })
+  it('shortens only the selected balance session and leaves the next one intact',()=>{
+    const [light,next]=previewWeek({...context(2),easy:true,flex:false,cardio:'ride'},base)
+    const work=light.days[0].steps.filter(s=>s.type!=='warmup')
+    expect(work).toHaveLength(5)
+    expect(work.slice(0,4).every(s=>plannedSets(s)===1)).toBe(true)
+    expect(work.at(-1)).toMatchObject({durationSec:300,optional:true})
+    expect(next.days[0].steps.at(-1).durationSec).toBe(1200)
+    expect(next.days[0].steps.some(s=>s.name==='Ausfallschritte')).toBe(true)
+  })
   it('keeps both fixed days full body, including a timed cardio choice and a rest day',()=>{
     const c=weeklyContext({owner:'connie',today:monday,history:[],basePlan:base,ownerOf:e=>e.owner,preference:{week:monday,target:2,repeat:true}})
     expect(c.goal).toBe(2)

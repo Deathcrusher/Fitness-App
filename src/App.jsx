@@ -762,9 +762,9 @@ export default function App() {
     if (plan.weeklyFor) setPerson(currentOwner)
   }
 
-  function openWeekly(date,extras,cardio,launchIndex) {
+  function openWeekly(date,extras,cardio,launchIndex,easy=false) {
     if (activeWorkout || !weekly) return
-    const p=buildWeeklyPlan({context:{...weekly,extras,cardio},basePlan:builtinPlans[currentOwner],date})
+    const p=buildWeeklyPlan({context:{...weekly,extras,cardio,easy},basePlan:builtinPlans[currentOwner],date})
     if(!p)return
     setCustomPlans(cp=>({...cp,[p.id]:p}))
     setPerson(p.id)

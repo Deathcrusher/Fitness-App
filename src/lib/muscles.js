@@ -22,6 +22,8 @@ export const MUSCLES = {
 /* Hauptmuskel = 1 Satz, Nebenmuskeln anteilig */
 const MOVE_MUSCLES = {
   squat: { quads: 1, glutes: 1, hamstrings: 0.5, lowerback: 0.25 },
+  chairSquat: { quads: 1, glutes: 0.5 },
+  wallPushup: { chest: 1, triceps: 0.5, shoulders: 0.5 },
   lightSquat: { quads: 1, glutes: 0.5 },
   lunge: { quads: 1, glutes: 1, hamstrings: 0.5 },
   wallSit: { quads: 1, glutes: 0.5 },

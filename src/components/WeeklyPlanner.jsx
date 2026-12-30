@@ -54,7 +54,7 @@ export function NextSessions({context,plan,history,pauseSeconds}) {
   const meta = plan?.weeklyFor
   if (!meta || !context?.enabled || context.remaining < 2 || meta.week!==context.monday ||
     meta.slot!==context.completed.length+1 || Boolean(meta.flex)!==context.flex || meta.target!==context.target) return null
-  const future = previewWeek({...context,cardio:cardioChoice(plan.days[0].steps.at(-1))},builtinPlans[context.owner],meta.date,plan).slice(1)
+  const future = previewWeek({...context,easy:meta.easy,cardio:meta.cardio||cardioChoice(plan.days[0].steps.at(-1))},builtinPlans[context.owner],meta.date,plan).slice(1)
   if (!future.length) return null
   return <section className="weekAhead" aria-label="Weitere Einheiten">
     <h3>Danach diese Woche</h3>
@@ -69,18 +69,21 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
     meta.target===c.target && Boolean(meta.flex)===c.flex && meta.date>=c.suggested && meta.date<=c.sunday
   const initial=matching ? prepared.days[0].steps : []
   const initialDate=matching ? meta.date : ''
-  const initialCardio=cardioChoice(initial.at(-1))
+  const initialCardio=(matching && meta.cardio)||cardioChoice(initial.at(-1))
   const initialExtras=c.flex && matching && meta.slot===1 ? meta.extras ?? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : []
   const [chosen,setChosen]=useState(initialDate)
   const balance=c.owner==='connie'
+  const initialEasy=Boolean(balance && matching && meta.easy)
+  const [easySlot,setEasySlot]=useState(initialEasy?meta.slot:null)
+  const easy=balance && easySlot===c.completed.length+1
   const [cardio,setCardio]=useState(initialCardio)
   const [extras,setExtras]=useState(initialExtras)
-  const dirty=chosen!==initialDate || cardio!==initialCardio ||
+  const dirty=easy!==initialEasy || chosen!==initialDate || cardio!==initialCardio ||
     extras.length!==initialExtras.length || extras.some(name=>!initialExtras.includes(name))
   const date=chosen>=c.suggested&&chosen<=c.sunday?chosen:c.suggested
-  const plans=previewWeek({...c,extras,cardio},builtinPlans[c.owner],date)
-  const open=()=>onPrepare(date,extras,cardio)
-  const start=index=>onPrepare(date,extras,cardio,index)
+  const plans=previewWeek({...c,extras,cardio,easy},builtinPlans[c.owner],date)
+  const open=()=>onPrepare(date,extras,cardio,undefined,easy)
+  const start=index=>onPrepare(date,extras,cardio,index,easy)
   const save=()=>{
     if(panel.current) panel.current.open=false
     open()
@@ -104,9 +107,10 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
         : <>
           <label>Nächster Trainingstag<input type="date" value={date} min={c.suggested} max={c.sunday} onChange={e=>setChosen(e.target.value)}/></label>
           {balance && <div>
-            <p className="ff3Note">Kraft erhalten · 2 Sätze je Übung. Wähle deinen Ausdauerabschluss.</p>
+            <label className="repeatWeek"><input type="checkbox" checked={easy} onChange={event=>setEasySlot(event.target.checked?c.completed.length+1:null)}/>Wenig Energie · nur diese Einheit</label>
+            <p className="ff3Note">{easy?'Vier leichte Übungen mit je einem Satz. Zum Abschluss freiwillig fünf Minuten in lockerem Tempo.':'Kraft erhalten · 2 Sätze je Übung. Wähle deinen Ausdauerabschluss.'}</p>
             <div className="segmented" style={{gridTemplateColumns:'1fr 1fr'}} role="group" aria-label="Ausdauer">
-              {Object.keys(balanceCardio).map(key=><button type="button" key={key} aria-pressed={cardio===key} className={cardio===key?'active':''} onClick={()=>setCardio(key)} style={{whiteSpace:'normal',height:'auto',padding:'10px'}}>{balanceCardio[key].name} · {balanceCardio[key].minutes} Min</button>)}
+              {Object.keys(balanceCardio).filter(key=>!easy||key!=='ride').map(key=><button type="button" key={key} aria-pressed={(easy&&cardio==='ride'?'bike':cardio)===key} className={(easy&&cardio==='ride'?'bike':cardio)===key?'active':''} onClick={()=>setCardio(key)} style={{whiteSpace:'normal',height:'auto',padding:'10px'}}>{balanceCardio[key].name} · {easy?5:balanceCardio[key].minutes} Min</button>)}
             </div>
           </div>}
           {!balance && c.flex && !c.completed.length && <div>

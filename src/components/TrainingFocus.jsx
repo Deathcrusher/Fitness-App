@@ -36,14 +36,14 @@ export default function TrainingFocus({plans,context,log,history,pauseSeconds,du
       </article>}
       <section className="focusList">
         <h3>{listOnly?when+' · '+day.focus:today?'Dein Ablauf':'Geplanter Ablauf'}</h3>
-        <p>{balance?'Beginne mit Körpergewicht und leichten Hanteln. Am Satzende sollten noch etwa zwei saubere Wiederholungen möglich sein.':today?'Richtwerte pro Satz. Lass etwa zwei saubere Wiederholungen in Reserve.':'FitFlow aktualisiert die Ziele am Trainingstag.'}</p>
+        <p>{plan.weeklyFor.easy?'Ein Durchgang in deinem Tempo. Mach Pausen nach Bedarf. Du kannst den Ausdauerteil auslassen.':balance?'Beginne mit Körpergewicht und leichten Hanteln. Am Satzende sollten noch etwa zwei saubere Wiederholungen möglich sein.':today?'Richtwerte pro Satz. Lass etwa zwei saubere Wiederholungen in Reserve.':'FitFlow aktualisiert die Ziele am Trainingstag.'}</p>
         {warm.length>0 && <details><summary>Aufwärmen · {warm.length} Schritte</summary>
           {warm.map((step,i)=><button key={i} onClick={()=>setDetail({planId:plan.id,index:steps.indexOf(step)})}>
             <span>{i+1}</span><strong>{step.name}<small>{step.reps}</small></strong><ChevronRight size={17}/>
           </button>)}
         </details>}
         {work.map(({step,index},i)=><button key={index} onClick={()=>setDetail({planId:plan.id,index})}>
-          <span>{i+1}</span><strong>{step.name}<small>{today&&!balance?prescription(step,log,context,dumbbells):step.reps}</small></strong>
+          <span>{i+1}</span><strong>{step.name}{step.optional?' · optional':''}<small>{today&&!balance?prescription(step,log,context,dumbbells):step.reps}</small></strong>
           <ChevronRight size={17}/>
         </button>)}
       </section>
