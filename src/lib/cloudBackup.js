@@ -372,3 +372,11 @@ export function startAutomaticCloudSync() {
     document.removeEventListener('visibilitychange',refresh)
   }
 }
+
+
+export async function creatineStatus(action,device,day) {
+  const auth = await validAuth()
+  return api('/rest/v1/rpc/ff_creatine',{
+    method:'POST',token:auth.access_token,body:{action,device,expected_day:day||null}
+  })
+}

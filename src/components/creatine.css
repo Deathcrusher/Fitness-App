@@ -1,0 +1,9 @@
+.ffCreatine{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:14px;border:1px solid #ffffff24;background:#182127;color:#f5faf9;border-radius:20px}
+.ffCreatine button{display:flex;align-items:center;gap:8px;min-height:44px;background:transparent;color:inherit;padding:0;border:0;text-align:left;font:inherit;cursor:pointer}
+.ffCreatine .ffDose{flex:1 0 185px;font-size:15px}
+.ffCreatine small{display:block;color:#c0cccf;font-size:12px;line-height:1.45}
+.ffCreatine>small{width:100%}
+.ffCreatine .ffBell{font-size:12px;border-radius:14px;background:#ffffff10;padding:0 10px}
+.ffCreatine button[aria-pressed=true]{color:#87edbc}
+.ffCreatine button:disabled{opacity:.65}
+.ffCreatine [role=alert]{color:#ffd7a0;font-size:13px}

@@ -112,3 +112,21 @@ self.addEventListener('fetch', (event) => {
     }
   })())
 })
+
+
+self.addEventListener('push', event => {
+  event.waitUntil(self.registration.showNotification('FitFlow · Kreatin', {
+    body:'Heute schon genommen? Öffne „Heute“ in Renés Profil und hake die Einnahme ab.',
+    tag:'creatine', icon:'/icon-192-ff.png'
+  }))
+})
+self.addEventListener('notificationclick', event => {
+  if(event.notification.tag !== 'creatine') return
+  event.notification.close()
+  event.waitUntil((async()=>{
+    const [client] = await self.clients.matchAll({type:'window'})
+    if(!client) return self.clients.openWindow('/?tab=heute')
+    client.postMessage('creatine')
+    return client.focus()
+  })())
+})

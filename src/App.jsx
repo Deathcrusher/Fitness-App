@@ -1,3 +1,4 @@
+import Creatine from './components/Creatine'
 import CardioFinish from './components/CardioFinish'
 import {attachCardio} from './lib/cardioFinish'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -945,6 +946,17 @@ export default function App() {
     return ()=>cancelAnimationFrame(id)
   },[returnTo])
   const mayUpdate = !activeWorkout && view==='train' && tab!=='timer' && !(phase==='done' && tab==='training')
+  useEffect(()=>{
+    function showReminder(event){
+      if(event.data==='creatine' && currentOwner==='rene'){
+        setView('train')
+        setTab('heute')
+        window.scrollTo(0,0)
+      }
+    }
+    navigator.serviceWorker?.addEventListener('message',showReminder)
+    return ()=>navigator.serviceWorker?.removeEventListener('message',showReminder)
+  },[currentOwner])
   const scrollHome = () => {
     appRef.current?.scrollTo(0,0)
     window.scrollTo(0,0)
@@ -1013,6 +1025,7 @@ export default function App() {
 
       {view === 'train' ? (
         <>
+          {tab === 'heute' && currentOwner === 'rene' && <Creatine/>}
           {tab === 'heute' && cardioPanel}
           {tab === 'heute' && <HomeStudio
             key={currentOwner+today} owner={currentOwner} ownerName={ownerName} ownerOf={ownerOf}
