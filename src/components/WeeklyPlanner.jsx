@@ -62,7 +62,7 @@ export function NextSessions({context,plan,history,pauseSeconds}) {
   </section>
 }
 
-export default function WeeklyPlanner({context:c,onTarget,onCardio,onPrepare,history,pauseSeconds,renderToday,renderFocus,prepared,children}){
+export default function WeeklyPlanner({context:c,onTarget,onCardio,onProgression,onPrepare,history,pauseSeconds,renderToday,renderFocus,prepared,children}){
   const panel=useRef(null)
   const meta=prepared?.weeklyFor
   const matching=meta && meta.owner===c.owner && meta.week===c.monday && meta.slot===c.completed.length+1 &&
@@ -72,6 +72,7 @@ export default function WeeklyPlanner({context:c,onTarget,onCardio,onPrepare,his
   const initialExtras=c.flex && matching && meta.slot===1 ? meta.extras ?? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : []
   const [chosen,setChosen]=useState(initialDate)
   const balance=c.owner==='connie'
+  const paired=balance && c.target===2 && !c.flex
   const initialEasy=Boolean(balance && matching && meta.easy)
   const [easySlot,setEasySlot]=useState(initialEasy?meta.slot:null)
   const easy=balance && easySlot===c.completed.length+1
@@ -106,12 +107,19 @@ export default function WeeklyPlanner({context:c,onTarget,onCardio,onPrepare,his
           <label>Nächster Trainingstag<input type="date" value={date} min={c.suggested} max={c.sunday} onChange={e=>setChosen(e.target.value)}/></label>
           {balance && <div>
             <label className="repeatWeek"><input type="checkbox" checked={easy} onChange={event=>setEasySlot(event.target.checked?c.completed.length+1:null)}/>Wenig Energie · nur diese Einheit</label>
-            <p className="ff3Note">{easy?'Für die nächste Einheit gilt nur ein Satz pro Übung und fünf Minuten freiwillige Ausdauer.':'Zwei Sätze je Kraftübung. Wähle die Ausdauer für jeden Trainingstag.'}</p>
+            <p className="ff3Note">{easy?'Für die nächste Einheit gilt nur ein Satz pro Übung und fünf Minuten freiwillige Ausdauer.':paired && c.extraSets?'Drei Sätze bei den Hauptübungen, sonst zwei.':'Zwei Sätze je Kraftübung. Wähle die Ausdauer für jeden Trainingstag.'}</p>
+            {paired && <div>
+              <strong>Schrittweise steigern</strong>
+              <label className="repeatWeek"><input type="checkbox" checked={!!c.extraSets} onChange={e=>onProgression('extraSets',e.target.checked)}/>Dritter Satz bei Hauptübungen</label>
+              <p className="ff3Note">A · Goblet Squats, Rudern und Brustdrücken<br/>B · Rückwärts-Ausfallschritte und Rudern</p>
+              {cardioForSlot(c,2).key==='hoop' && <label className="repeatWeek"><input type="checkbox" checked={!!c.extraRide} onChange={e=>onProgression('extraRide',e.target.checked)}/>B · Nach Hula Hoop 10 Min. Hometrainer</label>}
+              <p className="ff3Note">Änderungen werden direkt gespeichert. Steigere bei guter Erholung jeweils eine Sache. Bei „Wenig Energie“ pausieren die Steigerungen.</p>
+            </div>}
             {Array.from({length:c.remaining},(_,i)=>c.completed.length+i+1).map(slot=>{
               const {key,minutes}=cardioForSlot(c,slot)
               const short=easy && slot===c.completed.length+1
               return <div key={slot} className="balanceOptions">
-                <strong>Einheit {slot} · {short?'5 Min optional':minutes+' Min'}</strong>
+                <strong>Einheit {slot} · {short?'5 Min optional':minutes+' Min'+(paired && slot===2 && key==='hoop' && c.extraRide?' + 10 Min Rad':'')}</strong>
                 <div role="group" aria-label={'Gerät für Einheit '+slot}>
                   {Object.entries(balanceCardio).map(([id,item])=><button type="button" key={id}
                     aria-pressed={key===id} onClick={()=>onCardio(slot,id,minutes)}>{id==='walk'?'Laufband':item.name}</button>)}

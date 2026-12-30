@@ -78,7 +78,9 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   }
   const sore=owner==='rene'&&enabled?readSoreness(owner,today):{}
   const recent=owner==='rene'&&enabled?insights({history:history.filter(e=>e.date>=shiftDate(today,-3)),log,owner,ownerOf,from:today,end:today}):{}
-  return {cardioBySlot:owner==='connie'?preference?.cardioBySlot:undefined,repeat,baseDays,lastLift,last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
+  const paired=owner==='connie' && enabled && target===2 && !flex
+  return {extraSets:paired && preference.extraSets===true,extraRide:paired && preference.extraRide===true,
+    cardioBySlot:owner==='connie'?preference?.cardioBySlot:undefined,repeat,baseDays,lastLift,last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null
@@ -133,6 +135,33 @@ export function showWeeklyScreen({owner,enabled,builtin,weeklyFor,alternate}){
   return Boolean(builtin || weeklyFor || (owner==='connie' && !alternate))
 }
 
+// The two-day plan has its own prescriptions. Other frequencies use the rotation below.
+const pairedWorkouts=[
+  [
+    ['Goblet Squats','10-12',3,'lower','Übe zuerst ohne Last. Halte später eine leichte Kurzhantel mit beiden Händen vor der Brust. Füße etwa schulterbreit, Knie in Richtung der Zehen. Kontrolliert absenken und wieder aufstehen.'],
+    ['Rudern mit Hanteln','10-12',3],
+    ['Brustdrücken am Boden','10-12',3],
+    ['Glute Bridge','15',2],
+    ['Dead Bug','8 je Seite',2,'core','Rückenlage, Arme nach oben, Hüfte und Knie im rechten Winkel. Strecke langsam einen Arm und das gegenüberliegende Bein. Halte den unteren Rücken ruhig. Zur Mitte zurück und Seite wechseln.']
+  ],
+  [
+    ['Rückwärts-Ausfallschritte','8 je Bein',3,'lower','Beginne ohne Hanteln. Setze einen Fuß nach hinten, senke das hintere Knie kontrolliert ab und drücke dich über den vorderen Fuß wieder hoch. Nach acht Wiederholungen die Seite wechseln.'],
+    ['Rumänisches Kreuzheben mit Kurzhanteln','10-12',2,'lower','Übe zuerst ohne Last. Knie leicht beugen, Hüfte zurückschieben und Rücken neutral halten. Führe die Hanteln eng an den Beinen und richte dich aus der Hüfte auf.'],
+    ['Rudern mit Hanteln','10-12',3],
+    ['Schulterdrücken','10-12',2],
+    ['Brustdrücken am Boden','10-12',2],
+    ['Plank','20-30 Sek',2]
+  ]
+]
+
+function pairedStrength(c,pool,slot){
+  return pairedWorkouts[slot-1].map(([name,per,target,type,detail])=>{
+    const step=type?{name,type,detail}:pool.find(s=>s.name===name)
+    const sets=c.extraSets ? target : 2
+    return {...step,sets,reps:sets+' x '+per,lastPerformance:c.previous[name]}
+  })
+}
+
 // Keep maintenance sessions independent of strength presets.
 function balanceSession(c,base,date){
   const slot=c.completed.length+1
@@ -143,10 +172,7 @@ function balanceSession(c,base,date){
   const push=load('chest')>load('shoulders')?'Schulterdrücken':'Brustdrücken am Boden'
   const core=load('abs')>load('obliques')?'Russian Twists':'Plank'
   const paired=c.target===2 && !c.flex
-  const names=paired ? (slot===1
-    ? ['Kniebeugen','Rudern mit Hanteln','Brustdrücken am Boden','Glute Bridge','Plank']
-    : ['Ausfallschritte','Rudern mit Hanteln','Brustdrücken am Boden','Glute Bridge','Schulterdrücken','Bicycle Crunches'])
-    : cardioDay ? ['Glute Bridge','Plank','Bicycle Crunches']
+  const names=cardioDay ? ['Glute Bridge','Plank','Bicycle Crunches']
     : [legs,'Rudern mit Hanteln',push,'Glute Bridge',core]
   const easy=Boolean(c.easy)
   const work=easy ? [
@@ -154,7 +180,7 @@ function balanceSession(c,base,date){
     {type:'upper',name:'Wandliegestütze',detail:'Hände auf Brusthöhe an der Wand. Mit kleinem Abstand beginnen.'},
     pool.find(s=>s.name==='Rudern mit Hanteln'),
     pool.find(s=>s.name==='Glute Bridge')
-  ].map(s=>({...s,sets:1,reps:'1 x 5-6',gentle:true})) : names.map(name=>{
+  ].map(s=>({...s,sets:1,reps:'1 x 5-6',gentle:true})) : paired ? pairedStrength(c,pool,slot) : names.map(name=>{
     const step=pool.find(s=>s.name===name)
     const per=name==='Plank'?'20-30 Sek':name==='Ausfallschritte'?'8 je Bein':name==='Russian Twists'||name==='Bicycle Crunches'?'12 gesamt':'8-12'
     return {...step,sets:2,reps:'2 x '+per,lastPerformance:c.previous[name]}
@@ -163,13 +189,16 @@ function balanceSession(c,base,date){
   const minutes=easy?5:normalMinutes
   const cardio={type:'cardio',name,move,
     detail:'Beginne locker. Wähle ein Tempo, bei dem du noch sprechen kannst.',durationSec:minutes*60,reps:minutes+' Min'}
+  const extraRide=paired && !easy && slot===2 && move==='hulaHoop' && c.extraRide
+  const endurance=easy ? [{...cardio,optional:true,gentle:true}] : [cardio]
+  if(extraRide) endurance.push({...cardio,name:balanceCardio.bike.name,move:'bike',durationSec:600,reps:'10 Min'})
   const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot,flex:c.flex,...(easy?{easy:true}:{})}
-  const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,move,minutes].join('-')+(easy?'-easy':'')
+  const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,move,minutes].join('-')+(easy?'-easy':paired?'-ab2-'+(c.extraSets?'plus':'base')+(extraRide?'-ride':''):'')
   return {id,owner:c.owner,name:'Fit & Straff',title:'Kraft & Ausdauer',accent:base.accent,equipment:base.equipment,weeklyFor,
     days:[{title:c.flex?(slot===1?'Flex · Ganzkörper':'Flex · Freiwillige Einheit'):'Einheit '+slot+' / '+c.target,
-      focus:(easy?'Sanfter Einstieg':paired?(slot===1?'Ganzkörper A':'Ganzkörper B'):cardioDay?'Rumpf':'Ganzkörper')+' & '+cardio.name,
-      tone:easy?'Ein lockerer Durchgang. Pausen nach Bedarf, Ausdauer ist freiwillig.':'Zwei ruhige Sätze pro Übung. Behalte dein gewohntes Gewicht, solange die Bewegung sauber bleibt.',
-      steps:[...(easy?warmupSteps().slice(0,3):warmupSteps()),...work,easy?{...cardio,optional:true,gentle:true}:cardio]}]}
+      focus:(easy?'Sanfter Einstieg':paired?(slot===1?'Ganzkörper A':'Ganzkörper B'):cardioDay?'Rumpf':'Ganzkörper')+' & '+endurance.map(s=>s.name).join(' + '),
+      tone:easy?'Ein lockerer Durchgang. Pausen nach Bedarf, Ausdauer ist freiwillig.':paired && c.extraSets?'Drei Sätze bei den Hauptübungen, sonst zwei. Lass dir Zeit für die Pausen.':'Zwei ruhige Sätze pro Übung. Behalte dein gewohntes Gewicht, solange die Bewegung sauber bleibt.',
+      steps:[...(easy?warmupSteps().slice(0,3):warmupSteps()),...work,...endurance]}]}
 }
 
 function addReverseCurls(steps,base){

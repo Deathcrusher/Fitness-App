@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { moveFor, MOVES } from './figure/moves'
 import { builtinPlans, warmupSteps } from './plans'
 import { balanceCardio, cardioForSlot, showWeeklyScreen, refreshFlexPreview, weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
 import { musclesOf, addMuscles, plannedSets } from './muscles'
@@ -141,6 +142,32 @@ describe('Connie weekly training',()=>{
     expect(sessions('2027-01-02',completed)).toHaveLength(0)
     expect(sessions('2027-01-04',completed).map(p=>p.days[0].steps.at(-1).move)).toEqual(['bike','hulaHoop'])
   })
+  it('lets Connie progress strength and endurance independently without changing the weekly goal',()=>{
+    for(const extraSets of [false,true])for(const extraRide of [false,true]){
+      const preference={target:2,week:monday,repeat:true,extraSets,extraRide,cardioBySlot:{1:{mode:'bike',minutes:30},2:{mode:'hoop',minutes:20}}}
+      const make=(today,history=[])=>weeklyContext({owner:'connie',today,history,basePlan:base,ownerOf:e=>e.owner,preference})
+      const [a,b]=previewWeek(make(monday),base)
+      const work=p=>p.days[0].steps.filter(s=>['lower','upper','core'].includes(s.type))
+      const cardio=p=>p.days[0].steps.filter(s=>s.type==='cardio').map(s=>[s.move,s.durationSec])
+      expect(work(a).map(moveFor)).toEqual(['gobletSquat','row','floorPress','bridge','deadBug'])
+      expect(work(b).map(moveFor)).toEqual(['reverseLunge','romanianDeadlift','row','press','floorPress','plank'])
+      for(const s of [...work(a),...work(b)]){
+        expect(!!MOVES[moveFor(s)]?.keys.length).toBe(true)
+        expect(Object.keys(musclesOf(s)).length>0).toBe(true)
+      }
+      expect(work(a).map(s=>plannedSets(s))).toEqual(extraSets?[3,3,3,2,2]:[2,2,2,2,2])
+      expect(work(b).map(s=>plannedSets(s))).toEqual(extraSets?[3,2,3,2,2,2]:[2,2,2,2,2,2])
+      expect(cardio(a)).toEqual([['bike',1800]])
+      expect(cardio(b)).toEqual(extraRide?[['hulaHoop',1200],['bike',600]]:[['hulaHoop',1200]])
+      const second=make('2026-12-09',[{owner:'connie',date:monday,programId:a.id,weeklyFor:a.weeklyFor,strengthExercises:5}])
+      expect(buildWeeklyPlan({context:second,basePlan:base}).days).toEqual(b.days)
+      const easy=buildWeeklyPlan({context:{...second,easy:true},basePlan:base})
+      expect(cardio(easy)).toEqual([['hulaHoop',300]])
+      expect(work(easy).every(s=>plannedSets(s)===1)).toBe(true)
+      expect(cardio(buildWeeklyPlan({context:{...second,cardioBySlot:{2:{mode:'bike',minutes:25}}},basePlan:base}))).toEqual([['bike',1500]])
+      expect(make('2026-12-14')).toMatchObject({extraSets,extraRide,goal:2})
+    }
+  })
   it('keeps strength presets separate and includes timed cardio',()=>{
     const c=context()
     const plans=previewWeek(c,base)
@@ -186,7 +213,7 @@ describe('Connie weekly training',()=>{
     expect(work.slice(0,4).every(s=>plannedSets(s)===1)).toBe(true)
     expect(work.at(-1)).toMatchObject({durationSec:300,optional:true})
     expect(next.days[0].steps.at(-1).durationSec).toBe(1200)
-    expect(next.days[0].steps.some(s=>s.name==='Ausfallschritte')).toBe(true)
+    expect(next.days[0].steps.some(s=>s.name==='Rückwärts-Ausfallschritte')).toBe(true)
   })
   it('keeps both fixed days full body, including a timed cardio choice and a rest day',()=>{
     const c=weeklyContext({owner:'connie',today:monday,history:[],basePlan:base,ownerOf:e=>e.owner,preference:{week:monday,target:2,repeat:true}})
@@ -197,7 +224,7 @@ describe('Connie weekly training',()=>{
       for(const p of plans){
         const steps=p.days[0].steps
         const work=steps.filter(s=>s.type!=='warmup' && s.type!=='cardio')
-        expect(work.map(s=>s.name)).toEqual(expect.arrayContaining(['Rudern mit Hanteln','Brustdrücken am Boden','Glute Bridge']))
+        expect(work.map(s=>s.name)).toEqual(expect.arrayContaining(['Rudern mit Hanteln','Brustdrücken am Boden',p.weeklyFor.slot===1?'Glute Bridge':'Rumänisches Kreuzheben mit Kurzhanteln']))
         expect(work.every(s=>plannedSets(s)===2)).toBe(true)
         expect(work.some(s=>s.type==='core')).toBe(true)
         expect(steps.at(-1).durationSec).toBe(option.minutes*60)

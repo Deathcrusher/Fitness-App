@@ -91,6 +91,22 @@ export const MOVES = {
       k(S({ hip: [126, 141], lean: 40, head: -16, hN: R(50, 6), hF: R(47, 9) }), 1.2, 0.25, 'Hoch · ausatmen'),
     ],
   },
+  gobletSquat: {
+    view:'side', work:['thigh','glute'], bell:'para', bellHands:'shared', poles:{elbow:[0,1]},
+    keys:[
+      k(S({hN:T(19,5),hF:T(18,5)}),1.8,.4,'Hantel vor der Brust · Knie beugen'),
+      k(S({hip:[131,138],lean:27,head:-10,hN:T(19,5),hF:T(18,5)}),1.3,.3,'Über beide Füße aufrichten')
+    ],
+  },
+  reverseLunge: {
+    view:'side', work:['thigh','glute'],
+    keys:[
+      k(S({hip:[167,105],fN:A(170,Y),fF:A(164,Y)}),.65,.35,'Einen Fuß zurücksetzen'),
+      k(S({hip:[153,118],fN:A(170,Y),fF:A(107,172),faF:55}),1,.15,'Hinteres Knie absenken'),
+      k(S({hip:[135,142],fN:A(170,Y),fF:A(107,172),faF:55}),1,.2,'Mit dem vorderen Bein hochdrücken'),
+      k(S({hip:[153,118],fN:A(170,Y),fF:A(107,172),faF:55}),.65,0,'Füße zusammenführen')
+    ],
+  },
   lightSquat: {
     view: 'side', work: ['thigh', 'glute'],
     keys: [
@@ -298,6 +314,15 @@ export const MOVES = {
       k(lying({aim:[99,148],headAbs:-60,fN:A(183,Y),fF:A(180,Y),hN:T(12,3),hF:T(10,3)}),1.7,.5,'Schulterblätter anheben · ausatmen')
     ],
   },
+  deadBug: {
+    view:'side',work:['torso'],props:{mat:true},poles:{knee:[-1,-1],elbow:[1,-1]},
+    keys:[
+      k(lying({hN:P(-88,53),hF:P(-92,53),fN:A(175,134),fF:A(173,134)}),1.6,.25,'Arm und Gegenbein strecken'),
+      k(lying({hN:P(-164,53),hF:P(-92,53),fN:A(175,134),fF:A(210,155)}),1.4,.35,'Zurück zur Mitte'),
+      k(lying({hN:P(-88,53),hF:P(-92,53),fN:A(175,134),fF:A(173,134)}),1.6,.25,'Seite wechseln'),
+      k(lying({hN:P(-88,53),hF:P(-164,53),fN:A(210,155),fF:A(173,134)}),1.4,.35,'Rumpf ruhig halten')
+    ],
+  },
   reverseCrunch: {
     view:'side',work:['torso'],props:{mat:true},poles:{knee:[-1,-1]},
     keys:[
@@ -442,6 +467,9 @@ const RULES = [
   [/seilspring/i, 'jumpRope'],
   [/bergsteiger|mountain/i, 'mountainClimber'],
   [/wandsitz|wall sit/i, 'wallSit'],
+  [/goblet squat/i, 'gobletSquat'],
+  [/rückwärts-ausfallschritt/i, 'reverseLunge'],
+  [/dead bug/i, 'deadBug'],
   [/leichte kniebeuge/i, 'lightSquat'],
   [/kniebeuge|squat/i, 'squat'],
   [/ausfallschritt|lunge/i, 'lunge'],

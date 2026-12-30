@@ -765,9 +765,27 @@ export default function App() {
 
   function changeWeekTarget(target,repeat=weekly?.repeat) {
     if (activeWorkout || !weekly) return
-    setWeekPlans(old=>({...old,[currentOwner]:{...(maintenance && old[currentOwner]?.cardioBySlot ? {cardioBySlot:old[currentOwner].cardioBySlot}:{}),week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
+    const updatedAt=new Date().toISOString()
+    setWeekPlans(old=>{
+      const previous=old[currentOwner]
+      const options=maintenance ? {
+        extraSets:previous?.extraSets===true,extraRide:previous?.extraRide===true,
+        ...(previous?.cardioBySlot ? {cardioBySlot:previous.cardioBySlot}:{})
+      } : {}
+      return {...old,[currentOwner]:{...options,week:weekly.monday,target:target==='flex'?2:target,
+        flex:target==='flex',...(repeat && target?{repeat:true}:{}),updatedAt}}
+    })
     if (plan.weeklyFor || maintenance) setPerson(currentOwner)
     setAlternateProgram(null)
+  }
+
+  function changeProgression(key,value){
+    if (!maintenance || activeWorkout || !weekly?.enabled || weekly.target!==2 || weekly.flex) return
+    const updatedAt=new Date().toISOString()
+    setWeekPlans(old=>({...old,connie:{
+      ...(old.connie || {week:weekly.monday,target:2,repeat:true,flex:false}),
+      [key]:value,updatedAt
+    }}))
   }
 
   function changeCardio(slot,mode,minutes){
@@ -1003,7 +1021,7 @@ export default function App() {
     owner={currentOwner}
     builtinEntries={builtinEntries}
     compact={focusedTraining}
-    planner={!focusedTraining && weekly && !(maintenance && personalPlan) && <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly} onTarget={changeWeekTarget} onCardio={changeCardio} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
+    planner={!focusedTraining && weekly && !(maintenance && personalPlan) && <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly} onTarget={changeWeekTarget} onCardio={changeCardio} onProgression={changeProgression} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
     showProfiles={false}
     customEntries={customEntries}
     dayIndex={dayIndex}
@@ -1059,7 +1077,7 @@ export default function App() {
             }}
             onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms}
             smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}
-            weekly={weekly} nextSessions={nextSessions} onTarget={changeWeekTarget} onCardio={changeCardio} onPrepare={openWeekly}
+            weekly={weekly} nextSessions={nextSessions} onTarget={changeWeekTarget} onCardio={changeCardio} onProgression={changeProgression} onPrepare={openWeekly}
           />}
           {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...(old[currentOwner]?.bodyGoal ? {bodyGoal:old[currentOwner].bodyGoal}:{}),...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
@@ -1067,7 +1085,7 @@ export default function App() {
           {maintenance && personalPlan && overview && phase!=='done' && !focusedTraining && ['training','uebungen'].includes(tab) &&
             <button type="button" className="ff3HeroButton" onClick={()=>setPerson(currentOwner)}>Zum persönlichen Wochenplan</button>}
           {focusedTraining ? <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly}
-            onTarget={changeWeekTarget} onCardio={changeCardio} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}
+            onTarget={changeWeekTarget} onCardio={changeCardio} onProgression={changeProgression} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}
             renderFocus={props=><TrainingFocus {...props} listOnly={tab==='uebungen'} context={weekly} log={log} history={personalHistory}
               pauseSeconds={pauseSeconds} dumbbells={gear.dumbbells}/>}>
             <details className="morePlans"><summary>Andere Programme</summary>{picker}</details>

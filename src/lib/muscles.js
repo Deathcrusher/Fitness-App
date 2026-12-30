@@ -75,6 +75,9 @@ export function musclesOf(step) {
   if (/wadenheben|calf[ -]?raise/i.test(name)) return MOVE_MUSCLES.calfRaise
   if (/rumänische[snm]? kreuzheben|romanian deadlift|\brdl\b/i.test(name)) return MOVE_MUSCLES.romanianDeadlift
   const key = moveFor(step)
+  if (key==='gobletSquat') return MOVE_MUSCLES.squat
+  if (key==='reverseLunge') return MOVE_MUSCLES.lunge
+  if (key==='deadBug') return {abs:1,obliques:0.5}
   if (key && MOVE_MUSCLES[key]) return MOVE_MUSCLES[key]
   if (key) return {}
   return TYPE_FALLBACK[type] || {}

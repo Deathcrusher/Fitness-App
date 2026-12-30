@@ -21,7 +21,8 @@ export default function TrainingFocus({plans,context,log,history,pauseSeconds,du
   const work=steps.map((step,index)=>({step,index})).filter(({step})=>step.type!=='warmup')
   const warm=steps.filter(s=>s.type==='warmup')
   const strength=work.filter(({step})=>step.type!=='cardio')
-  const cardio=work.find(({step})=>step.type==='cardio')?.step
+  const cardio=steps.filter(s=>s.type==='cardio')
+  const cardioTime=cardio.length>1 ? cardio.reduce((sum,s)=>sum+s.durationSec,0)/60+' Min' : cardio[0]?.reps
   const total=strength.reduce((n,{step})=>n+plannedSets(step),0)
   const {date,slot,flex,target}=plan?.weeklyFor||{}
   const today=!upcoming && date===context.today
@@ -34,14 +35,14 @@ export default function TrainingFocus({plans,context,log,history,pauseSeconds,du
     {canCompare && <div className="focusChoice" role="group" aria-label="Wochenübersicht">
       {plans.map((p,i)=><button type="button" key={p.id} aria-pressed={p===plan} onClick={()=>{setPreview(i?p.weeklyFor.slot:null);setDetail(null)}}>
         <b>Einheit {i?'B':'A'}</b>
-        <small>{p.days[0].steps.at(-1).name} · {p.days[0].steps.at(-1).reps}</small>
+        <small>{p.days[0].steps.filter(s=>s.type==='cardio').map(s=>s.name+' · '+s.reps).join(' + ')}</small>
       </button>)}
     </div>}
     {day ? <>
       {!listOnly && <article className="focusHero">
         <strong>{upcoming?'Frühestens ':''}{when} · {flex?slot===2?'Freiwillige Einheit':'Flex':'Einheit '+slot+' von '+target}</strong>
         <h2>{day.focus}</h2>
-        <p>{balance ? strength.length+' Kraftübungen' : work.length+' Übungen'} · {total} Sätze{cardio && ' · '+cardio.reps+' Ausdauer'} · ca. {estimateMinutes(steps,pauseSeconds,history,context.owner)} Min.</p>
+        <p>{balance ? strength.length+' Kraftübungen' : work.length+' Übungen'} · {total} Sätze{cardioTime && ' · '+cardioTime+' Ausdauer'} · ca. {estimateMinutes(steps,pauseSeconds,history,context.owner)} Min.</p>
         {balance && !upcoming && !paired && <button type="button" className="focusEasy" aria-pressed={!!easy} onClick={toggleEasy}>{easy?'✓ Wenig Energie · zurück zur normalen Einheit':'Wenig Energie? Einheit verkürzen'}</button>}
         {upcoming ? <p>Vorschau · Ein Ruhetag zwischen A und B</p> : today ? <button className="ff3HeroButton" onClick={()=>start(0)}><Play size={18} fill="currentColor"/>Training starten</button>
           : <p>Vorschau · Start am {when}</p>}

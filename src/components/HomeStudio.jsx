@@ -108,7 +108,7 @@ function Recovery({summary,balance,minutes}){
  </article>
 }
 
-export default function HomeStudio({foodDay,meals,dumbbells,owner,ownerName,ownerOf=()=>owner,log={},programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,nextSessions,onTarget,onCardio,onPrepare}){
+export default function HomeStudio({foodDay,meals,dumbbells,owner,ownerName,ownerOf=()=>owner,log={},programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,nextSessions,onTarget,onCardio,onProgression,onPrepare}){
  const profile=goalFor(owner,programId),today=weekly?.today||localDate(),monday=weekly?.monday||shiftDate(today,-((new Date().getDay()+6)%7)),dates=new Set(history.map(e=>e.date))
  const balance=isMaintenance(owner), HeroIcon=balance?HeartPulse:Dumbbell
  const displayCount=weekly?.enabled?weekly.completed.length:weekCount, displayGoal=weekly?.enabled?weekly.goal:goal
@@ -147,5 +147,5 @@ export default function HomeStudio({foodDay,meals,dumbbells,owner,ownerName,owne
  </section>
  }
  if(active||!weekly)return renderToday()
- return <WeeklyPlanner context={weekly} prepared={plan} onTarget={onTarget} onCardio={onCardio} onPrepare={onPrepare} history={history} pauseSeconds={pauseSeconds} renderToday={renderToday}/>
+ return <WeeklyPlanner context={weekly} prepared={plan} onTarget={onTarget} onCardio={onCardio} onProgression={onProgression} onPrepare={onPrepare} history={history} pauseSeconds={pauseSeconds} renderToday={renderToday}/>
 }
