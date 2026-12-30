@@ -227,6 +227,8 @@ export default function App() {
   const [voiceOn, setVoiceOn] = useState(coachEnabled)
   const [gear, setGear] = useState(loadGear)
   const [body, setBody] = useState(loadBody)
+  const [movement,setMovement] = useState(()=>readNutrition('fitflow-movement-v1'))
+  useEffect(()=>{persist('fitflow-movement-v1',movement)},[movement])
   const [journal,setJournal] = useState(()=>readNutrition(JOURNAL))
   useEffect(()=>{persist(JOURNAL,journal)},[journal])
   function recordFood(entry) {
@@ -237,7 +239,7 @@ export default function App() {
   const [nutritionGoals,setNutritionGoals] = useState(()=>readNutrition(NUTRITION_GOALS_KEY))
   useEffect(()=>{
     const setters = new Map([
-      [NUTRITION_KEY,setNutrition], [NUTRITION_GOALS_KEY,setNutritionGoals], [JOURNAL,setJournal],
+      [NUTRITION_KEY,setNutrition], [NUTRITION_GOALS_KEY,setNutritionGoals], [JOURNAL,setJournal], ['fitflow-movement-v1',setMovement],
       [HISTORY_KEY,setHistory], ['fitflow-log-v1',setLog], ['fitflow-body-v1',setBody],
       [WEEK_PLAN_KEY,setWeekPlans], [CUSTOM_KEY,setCustomPlans], [VIDEOS_KEY,setVideos],
     ])
@@ -367,7 +369,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab])
   const personalPlan = currentOwner==='rene' && weekly?.enabled
-  const planGoal = personalPlan ? weekly.goal : goal
+  const planGoal = weekly?.enabled ? weekly.goal : goal
   const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
   const weeklyStartBlocked = Boolean(plan.weeklyFor && (
     !weekly?.enabled || weekly.remaining===0 || plan.weeklyFor.week!==weekly.monday ||
@@ -756,7 +758,7 @@ export default function App() {
 
   function changeWeekTarget(target,repeat=weekly?.repeat) {
     if (activeWorkout || !weekly) return
-    setWeekPlans(old=>({...old,[currentOwner]:{week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target && currentOwner==='rene'?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
+    setWeekPlans(old=>({...old,[currentOwner]:{week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
     if (plan.weeklyFor) setPerson(currentOwner)
   }
 
@@ -1028,6 +1030,7 @@ export default function App() {
           {tab === 'heute' && currentOwner === 'rene' && <Creatine/>}
           {tab === 'heute' && cardioPanel}
           {tab === 'heute' && <HomeStudio
+            movement={movement} onMove={row=>setMovement(prev=>({...prev,[row.id]:row}))}
             key={currentOwner+today} owner={currentOwner} ownerName={ownerName} ownerOf={ownerOf}
             dumbbells={gear.dumbbells} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day}
             history={personalHistory} log={log} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds}

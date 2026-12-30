@@ -95,7 +95,7 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
       <div className="segmented" style={{gridTemplateColumns:'1fr'}}>
         <button type="button" aria-pressed={c.flex} className={c.flex?'active':''} style={{height:'auto',whiteSpace:'normal',padding:'12px'}} onClick={()=>{setChosen('');onTarget('flex')}}>Flex · Heute sicher, weitere Trainingstage ungewiss</button>
       </div>
-      {c.enabled && !balance && <label className="repeatWeek"><input type="checkbox" checked={c.repeat} onChange={e=>onTarget(c.flex?'flex':c.target,e.target.checked)}/>Jede Woche wiederholen</label>}
+      {c.enabled && <label className="repeatWeek"><input type="checkbox" checked={c.repeat} onChange={e=>onTarget(c.flex?'flex':c.target,e.target.checked)}/>Jede Woche wiederholen</label>}
       {c.flex ? <p>{c.completed.length ? 'Wochenziel erreicht.'+(c.remaining?' Eine zweite Einheit ist freiwillig.':'') : 'Eine volle Ganzkörpereinheit reicht für dein Wochenziel. FitFlow berücksichtigt die letzten 14 Tage.'}</p>
         : <p><strong>{c.completed.length} / {c.target} Einheiten</strong> · {c.remaining} offen</p>}
       {!c.enabled ? <p className="ff3Note">FitFlow berücksichtigt deine bisherigen Einheiten und passt nur diese Woche an.</p>

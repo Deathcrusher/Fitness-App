@@ -1,0 +1,9 @@
+.connieMotion{display:grid;gap:10px;min-width:0}
+.connieMotion h2,.connieMotion div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+.connieMotion p{margin:0}
+.connieMotion button{flex:1 0 auto;min-height:44px;padding:6px 8px;border-radius:12px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:600;font-size:13px}
+.connieMotion button[aria-pressed=true]{background:#17665b;color:white;border-color:#17665b}
+.connieMotion summary{padding:10px 0;cursor:pointer}
+.connieMotion details{font-size:14px}
+.connieMotion details div{justify-content:space-between;margin-top:5px}
+.connieMotion details button{flex:none;width:44px}

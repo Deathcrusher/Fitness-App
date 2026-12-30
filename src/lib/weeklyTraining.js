@@ -24,7 +24,7 @@ function coverage(basePlan, target, actual) {
 
 export function weeklyContext({ owner, today, history, customPlans = {}, basePlan, log = {}, ownerOf, preference }) {
   const monday = mondayOf(today), sunday = shiftDate(monday,6)
-  const repeat = owner==='rene' && preference?.repeat===true && preference.week<=monday
+  const repeat = (owner==='rene' || owner==='connie') && preference?.repeat===true && preference.week<=monday
   const enabled = (preference?.week === monday || repeat) && [1,2,3].includes(preference.target)
   const target = enabled ? preference.target : 3
   const flex = enabled && target===2 && preference.flex===true

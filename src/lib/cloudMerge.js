@@ -59,6 +59,7 @@ export function mergeFitflowData(local, remote) {
   mergeJSON('fitflow-history-v1', mergeHistory, [])
   mergeJSON('fitflow-log-v1', mergeLogs, {})
   mergeJSON('fitflow-body-v1', mergeBody, {})
+  mergeJSON('fitflow-movement-v1', mergeVersioned, {})
   mergeJSON(JOURNAL, mergeVersioned, {})
   mergeJSON(NUTRITION_KEY, mergeVersioned, {})
   mergeJSON(NUTRITION_GOALS_KEY, mergeVersioned, {})
@@ -79,7 +80,7 @@ export function sameFitflowData(a, b) {
 
 export const LIVE_KEYS = [
   NUTRITION_KEY, NUTRITION_GOALS_KEY, JOURNAL, 'fitflow-history-v1',
-  'fitflow-log-v1', 'fitflow-body-v1', 'fitflow-week-plan-v1',
+  'fitflow-movement-v1', 'fitflow-log-v1', 'fitflow-body-v1', 'fitflow-week-plan-v1',
   'fitflow-custom-plans-v1', 'fitflow-videos-v1',
 ]
 

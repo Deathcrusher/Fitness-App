@@ -19,7 +19,8 @@ describe('adaptive weekly training',()=>{
   expect(buildWeeklyPlan({context:c,basePlan,date:c.today})).toBeNull()
   expect(previewWeek(c,basePlan).map(p=>p.weeklyFor.slot)).toEqual([1,2])
   expect(context('rene',false).enabled).toBe(false)
-  expect(context('connie',true).enabled).toBe(false)
+  expect(context('connie',true)).toMatchObject({enabled:true,goal:2,repeat:true})
+  expect(context('connie',false).enabled).toBe(false)
  })
  it('counts completed Monday then fills the missing posterior chain',()=>{
   const c=ctx([entry(0,monday)])
