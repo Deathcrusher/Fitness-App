@@ -121,8 +121,8 @@ export default function HomeStudio({movement,onMove,dumbbells,owner,ownerName,ow
    <DayCard log={log} dumbbells={dumbbells} summary={summary} workout={adaptive?next?.days[0]:day} owner={owner} history={history} pauseSeconds={pauseSeconds} today={today} onOpen={adaptive?open:onTraining} onStart={adaptive && summary.state==='training' ? ()=>start(0) : null} weekly={weekly}/>
    {balance && !active && weekly && !weekly.enabled && <article className="ff3Panel">
     <h2>Fit werden & abnehmen</h2>
-    <p className="ff3Note">Zweimal Ganzkörper, einmal Rumpf und jeweils 20 Minuten Hula-Hoop. Im Wochenplan kannst du auf den Hometrainer wechseln.</p>
-    <button type="button" className="ff3TextButton" onClick={()=>onTarget(3,true)}>3× pro Woche einrichten <ChevronRight size={17}/></button>
+    <p className="ff3Note">Zweimal Ganzkörper mit jeweils 20 Minuten Hula-Hoop. Als Alternative kannst du Radfahren oder Gehen wählen.</p>
+    <button type="button" className="ff3TextButton" onClick={()=>onTarget(2,true)}>2× pro Woche einrichten <ChevronRight size={17}/></button>
    </article>}
    {active?nextSessions:planner}
    {summary.state==='training' && smart && <SmartCoach key={owner+':'+today} context={smart} onSmart={onSmart} pauseSeconds={pauseSeconds} history={history}/>}

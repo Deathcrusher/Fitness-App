@@ -82,6 +82,7 @@ export default function Nutrition({owner,ownerName,data,goals={},onSave,onDelete
  <article className="ff3Panel ff4FoodSummary">
  <div className="ff3PanelHead"><h2>Tagesbilanz</h2><span className="ff4EntryCount">{rows.length} Einträge</span></div>
  <NutritionMeters sum={sum} goals={goals}/>
+ {owner==='connie' && goals?.kcal>0 && <p className="ff3Note">Das Kalorienziel ist ein Richtwert. Prüfe nach einigen Wochen, wie sich Gewicht, Energie im Alltag und Kraft entwickeln. Über das Zielsymbol kannst du die Werte anpassen.</p>}
  {extras.slice(0,3).map(k=><Bar key={k} k={k} n={values[k]} goal={goals[k]} partial={partial.includes(k)}/>)}
  <details><summary>Salz &amp; zugesetzter Zucker</summary>{extras.slice(3).map(k=><Bar key={k} k={k} n={values[k]} goal={goals[k]} partial={partial.includes(k)}/>)}</details>
  <p className="ff3Note">– ohne Angabe{partial.length?' · * nur teilweise erfasst':''}</p>

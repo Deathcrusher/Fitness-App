@@ -50,7 +50,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
     ? liftHistory(history.filter(e=>ownerOf(e)===owner),log,basePlan,customPlans,owner,shiftDate(today,-13),today) : {}
   const actual = muscleSetsFor({history:entries,log,owner,ownerOf,from:monday,to:shiftDate(today,1)})
   const {deficits, priorities} = coverage(basePlan, target, actual)
-  const last = history.filter(e=>e.date<=today && ownerOf(e)===owner && (e.muscles ? Object.values(e.muscles).some(v=>v>0) : e.sets>0)).map(e=>e.date).sort().at(-1)
+  const last = history.filter(e=>e.date<=today && ownerOf(e)===owner && (e.strengthExercises>0 || (e.muscles ? Object.values(e.muscles).some(v=>v>0) : e.sets>0))).map(e=>e.date).sort().at(-1)
   const earliest = last ? shiftDate(last,2) : today
   const suggested = earliest>today ? earliest : today
   const remaining = Math.max(0,target-completed.length)
@@ -111,6 +111,16 @@ export function previewWeek(context, basePlan, date = context.suggested, current
   return result
 }
 
+export const balanceCardio = {
+  hoop:{name:'Hula Hoop',move:'hulaHoop',minutes:20},
+  bike:{name:'Hometrainer',move:'bike',minutes:10},
+  ride:{name:'Hometrainer',move:'bike',minutes:20},
+  walk:{name:'Laufband Gehen',move:'walk',minutes:20}
+}
+export function cardioChoice(step){
+  return Object.keys(balanceCardio).find(key=>balanceCardio[key].move===step?.move && balanceCardio[key].minutes*60===step.durationSec) || 'hoop'
+}
+
 // Keep maintenance sessions independent of strength presets.
 function balanceSession(c,base,date){
   const slot=c.completed.length+1
@@ -120,22 +130,25 @@ function balanceSession(c,base,date){
   const legs=load('quads')>0 && slot>1?'Ausfallschritte':'Kniebeugen'
   const push=load('chest')>load('shoulders')?'Schulterdrücken':'Brustdrücken am Boden'
   const core=load('abs')>load('obliques')?'Russian Twists':'Plank'
-  const names=cardioDay ? ['Glute Bridge','Plank','Bicycle Crunches']
+  const paired=c.target===2 && !c.flex
+  const names=paired ? (slot===1
+    ? ['Kniebeugen','Rudern mit Hanteln','Brustdrücken am Boden','Glute Bridge','Plank']
+    : ['Ausfallschritte','Rudern mit Hanteln','Brustdrücken am Boden','Glute Bridge','Schulterdrücken','Bicycle Crunches'])
+    : cardioDay ? ['Glute Bridge','Plank','Bicycle Crunches']
     : [legs,'Rudern mit Hanteln',push,'Glute Bridge',core]
   const work=names.map(name=>{
     const step=pool.find(s=>s.name===name)
     const per=name==='Plank'?'20-30 Sek':name==='Ausfallschritte'?'8 je Bein':name==='Russian Twists'||name==='Bicycle Crunches'?'12 gesamt':'8-12'
     return {...step,sets:2,reps:'2 x '+per,lastPerformance:c.previous[name]}
   })
-  const bike=c.cardio==='bike'
-  const minutes=bike?10:20
-  const cardio={type:'cardio',name:bike?'Hometrainer':'Hula Hoop',move:bike?'bike':'hulaHoop',
+  const {name,move,minutes}=balanceCardio[c.cardio]||balanceCardio.hoop
+  const cardio={type:'cardio',name,move,
     detail:'Beginne locker. Wähle ein Tempo, bei dem du noch sprechen kannst.',durationSec:minutes*60,reps:minutes+' Min'}
   const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot,flex:c.flex}
-  const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,cardio.move].join('-')
+  const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,move==='bike' && minutes===20?'ride':move].join('-')
   return {id,owner:c.owner,name:'Fit & Straff',title:'Kraft & Ausdauer',accent:base.accent,equipment:base.equipment,weeklyFor,
     days:[{title:c.flex?(slot===1?'Flex · Ganzkörper':'Flex · Freiwillige Einheit'):'Einheit '+slot+' / '+c.target,
-      focus:(cardioDay?'Rumpf':'Ganzkörper')+' & '+cardio.name,
+      focus:(paired?(slot===1?'Ganzkörper A':'Ganzkörper B'):cardioDay?'Rumpf':'Ganzkörper')+' & '+cardio.name,
       tone:'Zwei ruhige Sätze pro Übung. Behalte dein gewohntes Gewicht, solange die Bewegung sauber bleibt.',
       steps:[...warmupSteps(),...work,cardio]}]}
 }

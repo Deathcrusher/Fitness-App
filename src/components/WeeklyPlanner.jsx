@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { CalendarDays, Sparkles, ChevronDown } from 'lucide-react'
 import { estimateMinutes } from '../lib/logStore'
-import { previewWeek } from '../lib/weeklyTraining'
+import { previewWeek, balanceCardio, cardioChoice } from '../lib/weeklyTraining'
 import { builtinPlans } from '../lib/plans'
 import { plannedSets } from '../lib/muscles'
 import { liftName } from '../lib/dumbbellWeek'
@@ -36,7 +36,7 @@ export function Slot({plan, projected, history, pauseSeconds}) {
   return <details className="weekSlot">
     <summary>
       <span><strong>{plan.weeklyFor.flex && slot===2?'Optional · ':''}Einheit {slot}</strong> · {projected ? 'frühestens ' : ''}{shortDate(date)}
-        {owner==='rene' && <small>{plan.days[0].focus}</small>}
+        <small>{plan.days[0].focus}</small>
         <small>{work.length} Übungen · {count} Sätze · ca. {estimateMinutes(steps,pauseSeconds,history,owner)} Min.</small>
       </span>
       <ChevronDown size={18}/>
@@ -54,7 +54,7 @@ export function NextSessions({context,plan,history,pauseSeconds}) {
   const meta = plan?.weeklyFor
   if (!meta || !context?.enabled || context.remaining < 2 || meta.week!==context.monday ||
     meta.slot!==context.completed.length+1 || Boolean(meta.flex)!==context.flex || meta.target!==context.target) return null
-  const future = previewWeek({...context,cardio:plan.days[0].steps.at(-1)?.move},builtinPlans[context.owner],meta.date,plan).slice(1)
+  const future = previewWeek({...context,cardio:cardioChoice(plan.days[0].steps.at(-1))},builtinPlans[context.owner],meta.date,plan).slice(1)
   if (!future.length) return null
   return <section className="weekAhead" aria-label="Weitere Einheiten">
     <h3>Danach diese Woche</h3>
@@ -69,7 +69,7 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
     meta.target===c.target && Boolean(meta.flex)===c.flex && meta.date>=c.suggested && meta.date<=c.sunday
   const initial=matching ? prepared.days[0].steps : []
   const initialDate=matching ? meta.date : ''
-  const initialCardio=initial.at(-1)?.move==='bike'?'bike':'hoop'
+  const initialCardio=cardioChoice(initial.at(-1))
   const initialExtras=c.flex && matching && meta.slot===1 ? meta.extras ?? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : []
   const [chosen,setChosen]=useState(initialDate)
   const balance=c.owner==='connie'
@@ -106,7 +106,7 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
           {balance && <div>
             <p className="ff3Note">Kraft erhalten · 2 Sätze je Übung. Wähle deinen Ausdauerabschluss.</p>
             <div className="segmented" style={{gridTemplateColumns:'1fr 1fr'}} role="group" aria-label="Ausdauer">
-              {['hoop','bike'].map(key=><button type="button" key={key} aria-pressed={cardio===key} className={cardio===key?'active':''} onClick={()=>setCardio(key)} style={{whiteSpace:'normal',height:'auto',padding:'10px'}}>{key==='hoop'?'Hula Hoop · 20 Min':'Hometrainer · 10 Min'}</button>)}
+              {Object.keys(balanceCardio).map(key=><button type="button" key={key} aria-pressed={cardio===key} className={cardio===key?'active':''} onClick={()=>setCardio(key)} style={{whiteSpace:'normal',height:'auto',padding:'10px'}}>{balanceCardio[key].name} · {balanceCardio[key].minutes} Min</button>)}
             </div>
           </div>}
           {!balance && c.flex && !c.completed.length && <div>
@@ -115,7 +115,7 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
               <input type="checkbox" style={{width:20,height:20,appearance:'auto'}} checked={extras.includes(name)} onChange={()=>setExtras(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name])}/>{name} statt {plans[0]?.weeklyFor.swaps?.[name]}
             </label>)}
           </div>}
-          <p className="ff3Note">{balance?'Einheit aufklappen für alle Übungen inklusive Aufwärmen.':'Kurzhanteln & Körpergewicht · 3 Sätze je Übung. Die Vorschau zeigt deine letzten Leistungen und Satzpausen.'}</p>
+          <p className="ff3Note">{balance?(renderFocus?'Die Auswahl gilt für die nächste Einheit.':'Einheit aufklappen für alle Übungen inklusive Aufwärmen.'):'Kurzhanteln & Körpergewicht · 3 Sätze je Übung. Die Vorschau zeigt deine letzten Leistungen und Satzpausen.'}</p>
           {!balance && plans.length>0 && <WeekComparison context={c} plans={plans}/>}
           {!renderFocus && plans.map((p,i)=><Slot key={p.id} plan={p} projected={i>0} history={history} pauseSeconds={pauseSeconds}/>)}
           {!c.flex && plans.length<c.remaining && <p role="status">Ab diesem Datum passen mit einem Erholungstag dazwischen nur {plans.length} von {c.remaining} offenen Einheiten in diese Woche.{!balance && ' Die Auswahl ist bereits angepasst.'}</p>}

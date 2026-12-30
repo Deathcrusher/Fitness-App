@@ -3,6 +3,7 @@ import { Plus, Ruler, Trash2, X } from 'lucide-react'
 import { BODY_FIELDS, changeOver, seriesOf } from '../lib/bodyStore'
 import { fmtNum } from '../lib/training'
 import { dateKey } from './ProgressCalendar'
+import { shiftDate } from '../lib/nutrition'
 import LineChart from './LineChart'
 
 const fmtDate = (key, opts = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(`${key}T12:00:00`).toLocaleDateString('de-DE', opts)
@@ -61,7 +62,31 @@ function BodyForm({ entries, onSave, onClose }) {
   )
 }
 
-export default function BodyCard({ entries = [], ownerName, onSave, onRemove, maintenance = false }) {
+function WeightGoal({goal,entries,today,onSave}) {
+  const [editing,setEditing]=useState(false)
+  const weights=seriesOf(entries,'weight').filter(p=>p.date<=today)
+  const recent=weights.filter(p=>p.date>=shiftDate(today,-6))
+  const mean=recent.length ? recent.reduce((n,p)=>n+p.value,0)/recent.length : null
+  const last=weights.at(-1)
+  return <section aria-label="Persönliches Gewichtsziel" style={{margin:'12px 0',padding:'12px 0',borderBlock:'1px solid #8884'}}>
+    <strong>{goal.heightCm} cm · {last ? fmtNum(last.value)+' kg zuletzt' : 'Noch kein Gewicht'}</strong>
+    <p className="chartNote">{recent.length>=2 ? '7-Tage-Mittel '+fmtNum(Math.round(mean*10)/10)+' kg ('+recent.length+' Messungen) · ' : ''}
+      {goal.targetKg ? 'Wunschgewicht '+fmtNum(goal.targetKg)+' kg' : 'Kein Gewichtsziel'}</p>
+    {editing ? <form data-update-lock="true" onSubmit={event=>{
+      event.preventDefault()
+      const fields=new FormData(event.currentTarget)
+      onSave({heightCm:Number(fields.get('height')),targetKg:Number(fields.get('target'))||null})
+      setEditing(false)
+    }}>
+      <label className="field">Größe in cm<input name="height" type="number" step="0.1" min="100" max="250" required defaultValue={goal.heightCm}/></label>
+      <label className="field">Wunschgewicht in kg (optional)<input name="target" type="number" step="0.1" min="30" max="250" defaultValue={goal.targetKg||''}/></label>
+      <button type="submit" className="ghostBtn">Speichern</button>
+      <button type="button" className="ghostBtn" onClick={()=>setEditing(false)}>Abbrechen</button>
+    </form> : <button type="button" className="ff3TextButton" onClick={()=>setEditing(true)}>Größe & Ziel ändern</button>}
+  </section>
+}
+
+export default function BodyCard({ bodyGoal,onBodyGoal,entries = [], ownerName, onSave, onRemove, maintenance = false }) {
   const [open, setOpen] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const available = Object.keys(BODY_FIELDS).filter((k) => entries.some((e) => e[k] > 0))
@@ -84,7 +109,8 @@ export default function BodyCard({ entries = [], ownerName, onSave, onRemove, ma
         <button className="ghostBtn" onClick={() => setOpen(true)}><Plus size={16} /> Eintragen</button>
       </div>
 
-      {maintenance && <p className="chartNote">Gewicht und Umfänge sind freiwillig. Beobachte den längerfristigen Verlauf; kurzfristige Schwankungen sind normal. Die Werte messen keinen direkten Muskel- oder Fettanteil.</p>}
+      {bodyGoal && <WeightGoal goal={bodyGoal} entries={entries} today={today} onSave={onBodyGoal}/>}
+      {maintenance && <p className="chartNote">Gewicht und Umfänge sind freiwillig. Beobachte den längerfristigen Verlauf. Kurzfristige Schwankungen sind normal. Die Werte messen keinen direkten Muskel- oder Fettanteil.</p>}
       {available.length > 0 ? (
         <>
           {available.length > 1 && (

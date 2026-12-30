@@ -22,6 +22,7 @@ const CONNIE_EXERCISE_IMAGES = {
   Schulterdrücken: 'schulterdruecken',
   'Glute Bridge': 'glute-bridge',
   Plank: 'plank',
+  Hometrainer: 'cardio-hometrainer',
   'Cardio Finish': 'cardio-hometrainer',
   Ausfahren: 'cardio-hometrainer',
   'Hula Hoop': 'hula-hoop',

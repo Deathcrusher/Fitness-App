@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { builtinPlans, warmupSteps } from './plans'
-import { refreshFlexPreview, weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
+import { balanceCardio, cardioChoice, refreshFlexPreview, weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
 import { musclesOf, addMuscles, plannedSets } from './muscles'
 const basePlan=builtinPlans.rene
 const monday='2026-12-07'
@@ -137,6 +137,27 @@ describe('Connie weekly training',()=>{
     expect(work.at(-1).durationSec).toBe(1200)
     expect(plans[1].days[0].steps.some(s=>s.name==='Ausfallschritte')).toBe(true)
     expect(previewWeek({...c,cardio:'bike'},base).every(p=>p.days[0].steps.at(-1).durationSec===600)).toBe(true)
+  })
+  it('respects completed strength work even when muscle detail is missing',()=>{
+    const c=context(2,[{owner:'connie',date:monday,programId:'connie',strengthExercises:5}])
+    expect(c.suggested).toBe('2026-12-09')
+  })
+  it('keeps both fixed days full body, including a timed cardio choice and a rest day',()=>{
+    const c=weeklyContext({owner:'connie',today:monday,history:[],basePlan:base,ownerOf:e=>e.owner,preference:{week:monday,target:2,repeat:true}})
+    expect(c.goal).toBe(2)
+    for(const [cardio,option] of Object.entries(balanceCardio)){
+      const plans=previewWeek({...c,cardio},base)
+      expect(plans.map(p=>p.weeklyFor.date)).toEqual([monday,'2026-12-09'])
+      for(const p of plans){
+        const steps=p.days[0].steps
+        const work=steps.filter(s=>s.type!=='warmup' && s.type!=='cardio')
+        expect(work.map(s=>s.name)).toEqual(expect.arrayContaining(['Rudern mit Hanteln','Brustdrücken am Boden','Glute Bridge']))
+        expect(work.every(s=>plannedSets(s)===2)).toBe(true)
+        expect(work.some(s=>s.type==='core')).toBe(true)
+        expect(steps.at(-1).durationSec).toBe(option.minutes*60)
+        expect(cardioChoice(steps.at(-1))).toBe(cardio)
+      }
+    }
   })
   it('supports one or three sessions and respects profile boundaries',()=>{
     expect(previewWeek(context(1),base)).toHaveLength(1)

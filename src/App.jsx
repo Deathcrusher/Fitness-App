@@ -368,7 +368,7 @@ export default function App() {
     // Returning from Statistics must also refresh soreness feedback stored by MuscleMap.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentOwner, today, personalHistory, customPlans, log, weekPlans, tab])
-  const personalPlan = currentOwner==='rene' && weekly?.enabled
+  const personalPlan = weekly?.enabled
   const planGoal = weekly?.enabled ? weekly.goal : goal
   const dueDay = plan.builtin && weekly?.resetRegular ? 0 : nextDueDay(history, person, plan.days.length)
   const weeklyStartBlocked = Boolean(plan.weeklyFor && (
@@ -977,7 +977,7 @@ export default function App() {
   const nextSessions = weekly?.enabled && plan.weeklyFor && phase !== 'done'
     ? <NextSessions context={weekly} plan={plan} history={personalHistory} pauseSeconds={pauseSeconds}/>
     : null
-  const displayReps = personalPlan && plan.weeklyFor ? step=>prescription(step,log,weekly,gear.dumbbells) : null
+  const displayReps = personalPlan && !maintenance && plan.weeklyFor ? step=>prescription(step,log,weekly,gear.dumbbells) : null
   const focusedTraining = ['training','uebungen'].includes(tab) && overview && phase!=='done' && personalPlan && Boolean(plan.builtin || plan.weeklyFor)
   const picker = tab==='training' && !activeWorkout && phase!=='done' && <ProgramPicker
     plan={plan}
@@ -1043,7 +1043,7 @@ export default function App() {
             smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}
             weekly={weekly} nextSessions={nextSessions} onTarget={changeWeekTarget} onPrepare={openWeekly}
           />}
-          {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...values,updatedAt:new Date().toISOString()}}))}/>}
+          {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...(old[currentOwner]?.bodyGoal ? {bodyGoal:old[currentOwner].bodyGoal}:{}),...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
 
           {focusedTraining ? <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly}
@@ -1332,6 +1332,8 @@ export default function App() {
           {tab === 'fortschritt' && (
             <ProgressCalendar key={currentOwner} history={history} goal={planGoal} log={log} owner={currentOwner} ownerName={ownerName} ownerOf={ownerOf}>
               <BodyCard
+                bodyGoal={nutritionGoals[currentOwner]?.bodyGoal}
+                onBodyGoal={bodyGoal=>setNutritionGoals(old=>({...old,[currentOwner]:{...old[currentOwner],bodyGoal,updatedAt:new Date().toISOString()}}))}
                 entries={body[currentOwner] || []}
                 ownerName={ownerName}
                 maintenance={maintenance}

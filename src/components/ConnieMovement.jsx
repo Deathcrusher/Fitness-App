@@ -2,7 +2,7 @@ import React,{useState} from 'react'
 import {Footprints,Undo2} from 'lucide-react'
 import './connieMovement.css'
 
-const activities=['Spaziergang','Hula-Hoop','Hometrainer']
+const activities=['Spaziergang','Hula-Hoop','Hometrainer','Laufband']
 export default function ConnieMovement({today,monday,entries={},onMove}){
   const [activity,setActivity]=useState(activities[0])
   const rows=Object.values(entries).filter(row=>!row.deleted && row.owner==='connie' &&
