@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { builtinPlans, warmupSteps } from './plans'
-import { balanceCardio, cardioChoice, refreshFlexPreview, weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
+import { balanceCardio, cardioForSlot, showWeeklyScreen, refreshFlexPreview, weeklyContext, buildWeeklyPlan, mondayOf, previewWeek } from './weeklyTraining'
 import { musclesOf, addMuscles, plannedSets } from './muscles'
 const basePlan=builtinPlans.rene
 const monday='2026-12-07'
@@ -136,7 +136,29 @@ describe('Connie weekly training',()=>{
     expect(work.slice(0,5).every(s=>s.type && plannedSets(s)===2)).toBe(true)
     expect(work.at(-1).durationSec).toBe(1200)
     expect(plans[1].days[0].steps.some(s=>s.name==='Ausfallschritte')).toBe(true)
-    expect(previewWeek({...c,cardio:'bike'},base).every(p=>p.days[0].steps.at(-1).durationSec===600)).toBe(true)
+    expect(previewWeek({...c,cardio:'bike'},base).every(p=>p.days[0].steps.at(-1).durationSec===1200)).toBe(true)
+  })
+  it('defaults to two distinct endurance blocks and no extra base-plan days on a new device',()=>{
+    const c=weeklyContext({owner:'connie',today:monday,history:[],basePlan:base,ownerOf:e=>e.owner})
+    expect(c).toMatchObject({enabled:true,repeat:true,target:2,flex:false})
+    expect(previewWeek(c,base).map(p=>p.days[0].steps.at(-1).name)).toEqual(['Hometrainer','Hula Hoop'])
+    const view={owner:'connie',enabled:true,builtin:false,weeklyFor:null}
+    expect(showWeeklyScreen(view)).toBe(true)
+    expect(showWeeklyScreen({...view,alternate:true})).toBe(false)
+    expect(showWeeklyScreen({...view,owner:'rene'})).toBe(false)
+    expect(showWeeklyScreen({...view,enabled:false})).toBe(false)
+  })
+  it('retains individual cardio choices across the preview, actual start and next week',()=>{
+    const preference={target:2,week:monday,repeat:true,cardioBySlot:{1:{mode:'bike',minutes:25},2:{mode:'walk',minutes:30}}}
+    const make=(today,history=[])=>weeklyContext({owner:'connie',today,history,basePlan:base,ownerOf:e=>e.owner,preference})
+    const c=make(monday)
+    const preview=previewWeek(c,base)
+    expect(preview.map(p=>p.days[0].steps.at(-1).durationSec)).toEqual([1500,1800])
+    expect(previewWeek({...c,easy:true},base).map(p=>p.days[0].steps.at(-1).durationSec)).toEqual([300,1800])
+    const next=make('2026-12-09',[{owner:'connie',date:monday,programId:'connie',strengthExercises:4}])
+    expect(buildWeeklyPlan({context:next,basePlan:base}).days[0].steps.at(-1)).toMatchObject({move:'walk',durationSec:1800})
+    expect(cardioForSlot(make('2026-12-14'),1)).toMatchObject({key:'bike',minutes:25})
+    expect(cardioForSlot({...c,cardioBySlot:{1:{mode:'gone',minutes:300}}},1)).toMatchObject({key:'bike',minutes:20})
   })
   it('respects completed strength work even when muscle detail is missing',()=>{
     const c=context(2,[{owner:'connie',date:monday,programId:'connie',strengthExercises:5}])
@@ -164,7 +186,7 @@ describe('Connie weekly training',()=>{
         expect(work.every(s=>plannedSets(s)===2)).toBe(true)
         expect(work.some(s=>s.type==='core')).toBe(true)
         expect(steps.at(-1).durationSec).toBe(option.minutes*60)
-        expect(cardioChoice(steps.at(-1))).toBe(cardio)
+        expect(steps.at(-1).move).toBe(option.move)
       }
     }
   })

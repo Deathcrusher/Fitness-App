@@ -13,7 +13,7 @@ export default function TrainingFocus({plans,context,log,history,pauseSeconds,du
   const [preview,setPreview]=useState(null)
   const [next,...future]=plans
   const canCompare=balance && context.target===2 && !context.flex && plans.length===2
-  const plan=canCompare && preview===future[0].id?future[0]:next
+  const plan=canCompare && preview===future[0].weeklyFor.slot?future[0]:next
   const upcoming=plan!==next
   const day=plan?.days[0]
   const steps=day?.steps||[]
@@ -31,8 +31,9 @@ export default function TrainingFocus({plans,context,log,history,pauseSeconds,du
     <h1>{listOnly?'Übungen':'Training'}</h1>
     {!listOnly && planner}
     {canCompare && <div className="focusChoice" role="group" aria-label="Wochenübersicht">
-      {plans.map((p,i)=><button type="button" key={p.id} aria-pressed={p===plan} onClick={()=>{setPreview(i?p.id:null);setDetail(null)}}>
+      {plans.map((p,i)=><button type="button" key={p.id} aria-pressed={p===plan} onClick={()=>{setPreview(i?p.weeklyFor.slot:null);setDetail(null)}}>
         <b>Einheit {i+1}</b>
+        <span>{p.days[0].steps.at(-1).name} · {p.days[0].steps.at(-1).reps}{p.weeklyFor.easy?' optional':''}</span>
         <small>{i?'Vorschau':p.weeklyFor.date===context.today?'Heute':'Als Nächstes'} · {new Date(p.weeklyFor.date+'T12:00:00').toLocaleDateString('de-AT',{weekday:'short'})}</small>
       </button>)}
     </div>}

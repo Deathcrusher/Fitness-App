@@ -24,6 +24,8 @@ function coverage(basePlan, target, actual) {
 
 export function weeklyContext({ owner, today, history, customPlans = {}, basePlan, log = {}, ownerOf, preference }) {
   const monday = mondayOf(today), sunday = shiftDate(monday,6)
+  // Older devices may not yet have received the profile's saved weekly preference.
+  if(owner==='connie' && !preference) preference={week:monday,target:2,repeat:true}
   const repeat = (owner==='rene' || owner==='connie') && preference?.repeat===true && preference.week<=monday
   const enabled = (preference?.week === monday || repeat) && [1,2,3].includes(preference.target)
   const target = enabled ? preference.target : 3
@@ -76,7 +78,7 @@ export function weeklyContext({ owner, today, history, customPlans = {}, basePla
   }
   const sore=owner==='rene'&&enabled?readSoreness(owner,today):{}
   const recent=owner==='rene'&&enabled?insights({history:history.filter(e=>e.date>=shiftDate(today,-3)),log,owner,ownerOf,from:today,end:today}):{}
-  return {repeat,baseDays,lastLift,last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
+  return {cardioBySlot:owner==='connie'?preference?.cardioBySlot:undefined,repeat,baseDays,lastLift,last,recent,sore,feedbackDay:today,flex,prior,previous,goal:flex?1:target,owner,today,monday,sunday,enabled,target,completed,remaining,actual,deficits,priorities,compact,earliest,suggested,resetRegular}
 }
 export function buildWeeklyPlan({ context:c, basePlan, date=c.suggested }) {
   if(!c.enabled || !c.remaining || date<c.today || date>c.sunday || date<c.earliest || c.completed.includes(date)) return null
@@ -112,13 +114,23 @@ export function previewWeek(context, basePlan, date = context.suggested, current
 }
 
 export const balanceCardio = {
+  bike:{name:'Hometrainer',move:'bike',minutes:20},
   hoop:{name:'Hula Hoop',move:'hulaHoop',minutes:20},
-  bike:{name:'Hometrainer',move:'bike',minutes:10},
-  ride:{name:'Hometrainer',move:'bike',minutes:20},
   walk:{name:'Laufband Gehen',move:'walk',minutes:20}
 }
-export function cardioChoice(step){
-  return Object.keys(balanceCardio).find(key=>balanceCardio[key].move===step?.move && balanceCardio[key].minutes*60===step.durationSec) || 'hoop'
+export const cardioMinutes=[10,15,20,25,30]
+export function cardioForSlot(c,slot){
+  const saved=c.cardioBySlot?.[slot]
+  const mode=saved?.mode || c.cardio
+  const key=mode==='ride'?'bike':Object.hasOwn(balanceCardio,mode)?mode:
+    c.target===2 && !c.flex && slot===1?'bike':'hoop'
+  const option=balanceCardio[key]
+  return {...option,key,minutes:cardioMinutes.includes(saved?.minutes)?saved.minutes:option.minutes}
+}
+
+export function showWeeklyScreen({owner,enabled,builtin,weeklyFor,alternate}){
+  if(!enabled)return false
+  return Boolean(builtin || weeklyFor || (owner==='connie' && !alternate))
 }
 
 // Keep maintenance sessions independent of strength presets.
@@ -147,12 +159,12 @@ function balanceSession(c,base,date){
     const per=name==='Plank'?'20-30 Sek':name==='Ausfallschritte'?'8 je Bein':name==='Russian Twists'||name==='Bicycle Crunches'?'12 gesamt':'8-12'
     return {...step,sets:2,reps:'2 x '+per,lastPerformance:c.previous[name]}
   })
-  const {name,move,minutes:normalMinutes}=balanceCardio[c.cardio]||balanceCardio.hoop
+  const {name,move,minutes:normalMinutes}=cardioForSlot(c,slot)
   const minutes=easy?5:normalMinutes
   const cardio={type:'cardio',name,move,
     detail:'Beginne locker. Wähle ein Tempo, bei dem du noch sprechen kannst.',durationSec:minutes*60,reps:minutes+' Min'}
-  const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot,flex:c.flex,...(easy?{easy:true,cardio:c.cardio||'hoop'}:{})}
-  const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,move==='bike' && minutes===20?'ride':move].join('-')+(easy?'-easy':'')
+  const weeklyFor={owner:c.owner,week:c.monday,date,target:c.target,slot,flex:c.flex,...(easy?{easy:true}:{})}
+  const id=['weekly',c.owner,c.monday,c.flex?'flex':c.target,slot,date,move,minutes].join('-')+(easy?'-easy':'')
   return {id,owner:c.owner,name:'Fit & Straff',title:'Kraft & Ausdauer',accent:base.accent,equipment:base.equipment,weeklyFor,
     days:[{title:c.flex?(slot===1?'Flex · Ganzkörper':'Flex · Freiwillige Einheit'):'Einheit '+slot+' / '+c.target,
       focus:(easy?'Sanfter Einstieg':paired?(slot===1?'Ganzkörper A':'Ganzkörper B'):cardioDay?'Rumpf':'Ganzkörper')+' & '+cardio.name,

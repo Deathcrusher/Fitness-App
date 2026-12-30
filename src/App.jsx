@@ -92,7 +92,7 @@ import { CORE_SPECIAL_ID, coreSpecial } from './lib/coreSpecial'
 import { nextDueDay } from './lib/schedule'
 import { smartContext, buildSmartPlan } from './lib/smartTraining'
 import { strengthVersion } from './lib/dumbbellWeek'
-import { WEEK_PLAN_KEY, loadWeekPlans, refreshFlexPreview, weeklyContext, buildWeeklyPlan } from './lib/weeklyTraining'
+import { showWeeklyScreen, WEEK_PLAN_KEY, loadWeekPlans, refreshFlexPreview, weeklyContext, buildWeeklyPlan } from './lib/weeklyTraining'
 import { prescription } from './lib/liftPrescription'
 import TrainingFocus from './components/TrainingFocus'
 import WeeklyPlanner, { NextSessions } from './components/WeeklyPlanner'
@@ -190,6 +190,12 @@ export default function App() {
   const initialOwner = builtinPlans[savedPerson] ? savedPerson : (allPlans[savedPerson]?.owner || 'connie')
   const [builderOwner, setBuilderOwner] = useState(initialOwner)
   const [person, setPerson] = useState(savedPerson)
+  // Reopen the weekly overview by default, even if a different plan was last viewed.
+  const [alternateProgram,setAlternateProgram]=useState(null)
+  function chooseProgram(key){
+    setAlternateProgram(key)
+    setPerson(key)
+  }
   const [dayIndex, setDayIndex] = useState(savedDayIndex)
   const [stepIndex, setStepIndex] = useState(savedStepIndex)
   const [sessionOrder,setSessionOrder] = useState(savedOrder)
@@ -751,20 +757,30 @@ export default function App() {
   }
 
   function runProgram(key) {
-    setPerson(key)
+    chooseProgram(key)
     setView('train')
     setTab('training')
   }
 
   function changeWeekTarget(target,repeat=weekly?.repeat) {
     if (activeWorkout || !weekly) return
-    setWeekPlans(old=>({...old,[currentOwner]:{week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
-    if (plan.weeklyFor) setPerson(currentOwner)
+    setWeekPlans(old=>({...old,[currentOwner]:{...(maintenance && old[currentOwner]?.cardioBySlot ? {cardioBySlot:old[currentOwner].cardioBySlot}:{}),week:weekly.monday,target:target==='flex'?2:target,flex:target==='flex',...(repeat && target?{repeat:true}:{}),updatedAt:new Date().toISOString()}}))
+    if (plan.weeklyFor || maintenance) setPerson(currentOwner)
+    setAlternateProgram(null)
   }
 
-  function openWeekly(date,extras,cardio,launchIndex,easy=false) {
+  function changeCardio(slot,mode,minutes){
+    if (!maintenance || activeWorkout || !weekly?.enabled) return
+    const updatedAt=new Date().toISOString()
+    setWeekPlans(old=>({...old,connie:{
+      ...(old.connie || {week:weekly.monday,target:weekly.target,repeat:true,flex:false}),
+      cardioBySlot:{...old.connie?.cardioBySlot,[slot]:{mode,minutes}},updatedAt
+    }}))
+  }
+
+  function openWeekly(date,extras,launchIndex,easy=false) {
     if (activeWorkout || !weekly) return
-    const p=buildWeeklyPlan({context:{...weekly,extras,cardio,easy},basePlan:builtinPlans[currentOwner],date})
+    const p=buildWeeklyPlan({context:{...weekly,extras,easy},basePlan:builtinPlans[currentOwner],date})
     if(!p)return
     setCustomPlans(cp=>({...cp,[p.id]:p}))
     setPerson(p.id)
@@ -964,7 +980,7 @@ export default function App() {
     appRef.current?.scrollTo(0,0)
     window.scrollTo(0,0)
   }
-  const openTab = (key) => { setView('train'); setTab(key); scrollHome() }
+  const openTab = (key) => { if(!['training','uebungen'].includes(key) && !activeWorkout)setAlternateProgram(null); setView('train'); setTab(key); scrollHome() }
   const sessionRef = useRef(null)
   function showSession() {
     openTab('training')
@@ -974,24 +990,24 @@ export default function App() {
     })
   }
   const openPrograms = () => { if(activeWorkout)return;setBuilderOwner(currentOwner);setView('build');scrollHome() }
-  const switchProfile = (key) => { if(!activeWorkout && key!==currentOwner)setPerson(key) }
+  const switchProfile = (key) => { if(!activeWorkout && key!==currentOwner){setAlternateProgram(null);setPerson(key)} }
   const nextSessions = weekly?.enabled && plan.weeklyFor && phase !== 'done'
     ? <NextSessions context={weekly} plan={plan} history={personalHistory} pauseSeconds={pauseSeconds}/>
     : null
   const displayReps = personalPlan && plan.weeklyFor ? step=>prescription(step,log,weekly,gear.dumbbells) : null
-  const focusedTraining = ['training','uebungen'].includes(tab) && overview && phase!=='done' && personalPlan && Boolean(plan.builtin || plan.weeklyFor)
+  const focusedTraining = ['training','uebungen'].includes(tab) && overview && phase!=='done' && showWeeklyScreen({owner:currentOwner,enabled:personalPlan,builtin:plan.builtin,weeklyFor:plan.weeklyFor,alternate:alternateProgram===person})
   const picker = tab==='training' && !activeWorkout && phase!=='done' && <ProgramPicker
     plan={plan}
     person={person}
     owner={currentOwner}
     builtinEntries={builtinEntries}
     compact={focusedTraining}
-    planner={!focusedTraining && weekly && <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly} onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
+    planner={!focusedTraining && weekly && !(maintenance && personalPlan) && <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly} onTarget={changeWeekTarget} onCardio={changeCardio} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}/>}
     showProfiles={false}
     customEntries={customEntries}
     dayIndex={dayIndex}
     dueDay={dueDay}
-    onPerson={setPerson}
+    onPerson={chooseProgram}
     onNewProgram={createProgram}
     onDay={selectDay}
     energyMode={energyMode}
@@ -1043,7 +1059,7 @@ export default function App() {
             }}
             onNutrition={()=>openTab('ernaehrung')} onProgress={()=>openTab('fortschritt')} onPrograms={openPrograms}
             smart={smart} onSmart={openSmart} onRegular={()=>{setPerson(currentOwner);openTab('training')}}
-            weekly={weekly} nextSessions={nextSessions} onTarget={changeWeekTarget} onPrepare={openWeekly}
+            weekly={weekly} nextSessions={nextSessions} onTarget={changeWeekTarget} onCardio={changeCardio} onPrepare={openWeekly}
           />}
           {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...(old[currentOwner]?.bodyGoal ? {bodyGoal:old[currentOwner].bodyGoal}:{}),...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
@@ -1051,7 +1067,7 @@ export default function App() {
           {maintenance && personalPlan && overview && phase!=='done' && !focusedTraining && ['training','uebungen'].includes(tab) &&
             <button type="button" className="ff3HeroButton" onClick={()=>setPerson(currentOwner)}>Zum persönlichen Wochenplan</button>}
           {focusedTraining ? <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly}
-            onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}
+            onTarget={changeWeekTarget} onCardio={changeCardio} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}
             renderFocus={props=><TrainingFocus {...props} listOnly={tab==='uebungen'} context={weekly} log={log} history={personalHistory}
               pauseSeconds={pauseSeconds} dumbbells={gear.dumbbells}/>}>
             <details className="morePlans"><summary>Andere Programme</summary>{picker}</details>
@@ -1229,9 +1245,9 @@ export default function App() {
                         </button>
                       </div>
                       {isTimed && (
-                        <div className="restPresets" aria-label="Übungs-Dauer">
+                        <div className="restPresets" style={maintenance && currentStep.type==='cardio'?{display:'flex',flexWrap:'wrap'}:undefined} aria-label="Übungs-Dauer">
                           <span>Dauer</span>
-                          {((person === ENERGY_ID || (maintenance && plan.weeklyFor)) && currentStep.type === 'cardio' ? [300,600,900,1200] : WORK_PRESETS).map((preset) => (
+                          {((person === ENERGY_ID || (maintenance && plan.weeklyFor)) && currentStep.type === 'cardio' ? [300,600,900,1200,1500,1800] : WORK_PRESETS).map((preset) => (
                             <button key={preset} className={workSeconds === preset ? 'active' : ''} onClick={() => changeWork(preset)}>
                               {preset >= 60 && (person === ENERGY_ID || (maintenance && plan.weeklyFor)) && currentStep.type === 'cardio' ? preset / 60 + ' Min' : preset + 's'}
                             </button>

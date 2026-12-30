@@ -29,3 +29,12 @@
 .focusChoice small{font-size:12px;white-space:normal}
 .ff3App .focusHero .focusEasy{background:transparent;color:inherit;margin-top:12px;padding:9px 10px;min-height:44px;width:100%;border-radius:13px;border:1px solid currentColor;font-size:14px;white-space:normal}
 .ff3App .focusHero .focusEasy[aria-pressed=true]{color:var(--ff3-bright)}
+
+.ff3App .balanceOptions{display:grid;gap:6px;min-width:0;margin:12px 0;padding:12px 0;border-top:1px solid var(--line)}
+.ff3App .balanceOptions strong{font-size:14px}
+.ff3App .balanceOptions [role=group]{display:flex;flex-wrap:wrap;gap:5px}
+.ff3App .balanceOptions button{flex:1 0 auto;min-height:44px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:11px;font-size:13px;padding:7px;line-height:1.2}
+.ff3App .balanceOptions button[aria-pressed=true]{color:var(--accent-strong);background:var(--accent-soft);border-color:var(--accent-strong);font-weight:700}
+
+.ff3App .focusChoice button{min-width:0;white-space:normal;overflow-wrap:anywhere;align-content:start;height:auto}
+.focusChoice button>span{line-height:1.35;font-size:13px;font-weight:600}

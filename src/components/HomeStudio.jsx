@@ -109,7 +109,7 @@ function Recovery({summary,balance,minutes}){
  </article>
 }
 
-export default function HomeStudio({foodDay,meals,movement,onMove,dumbbells,owner,ownerName,ownerOf=()=>owner,log={},programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,nextSessions,onTarget,onPrepare}){
+export default function HomeStudio({foodDay,meals,movement,onMove,dumbbells,owner,ownerName,ownerOf=()=>owner,log={},programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,nextSessions,onTarget,onCardio,onPrepare}){
  const profile=goalFor(owner,programId),today=weekly?.today||localDate(),monday=weekly?.monday||shiftDate(today,-((new Date().getDay()+6)%7)),dates=new Set(history.map(e=>e.date))
  const balance=isMaintenance(owner), HeroIcon=balance?HeartPulse:Dumbbell
  const displayCount=weekly?.enabled?weekly.completed.length:weekCount, displayGoal=weekly?.enabled?weekly.goal:goal
@@ -127,7 +127,7 @@ export default function HomeStudio({foodDay,meals,movement,onMove,dumbbells,owne
    <DayCard log={log} dumbbells={dumbbells} summary={summary} workout={adaptive?next?.days[0]:day} owner={owner} history={history} pauseSeconds={pauseSeconds} today={today} onOpen={adaptive?open:onTraining} onStart={adaptive && summary.state==='training' ? ()=>start(0) : null} weekly={weekly}/>
    {balance && !active && weekly && !weekly.enabled && <article className="ff3Panel">
     <h2>Fit werden & abnehmen</h2>
-    <p className="ff3Note">Zweimal Ganzkörper mit jeweils 20 Minuten Hula-Hoop. Als Alternative kannst du Radfahren oder Gehen wählen.</p>
+    <p className="ff3Note">Zweimal Ganzkörper mit je 20 Minuten Ausdauer. Starte mit dem Hometrainer und wähle für die zweite Einheit Hula-Hoop oder Gehen.</p>
     <button type="button" className="ff3TextButton" onClick={()=>onTarget(2,true)}>2× pro Woche einrichten <ChevronRight size={17}/></button>
    </article>}
    {active?nextSessions:planner}
@@ -147,5 +147,5 @@ export default function HomeStudio({foodDay,meals,movement,onMove,dumbbells,owne
  </section>
  }
  if(active||!weekly)return renderToday()
- return <WeeklyPlanner context={weekly} prepared={plan} onTarget={onTarget} onPrepare={onPrepare} history={history} pauseSeconds={pauseSeconds} renderToday={renderToday}/>
+ return <WeeklyPlanner context={weekly} prepared={plan} onTarget={onTarget} onCardio={onCardio} onPrepare={onPrepare} history={history} pauseSeconds={pauseSeconds} renderToday={renderToday}/>
 }

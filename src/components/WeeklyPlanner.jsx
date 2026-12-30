@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { CalendarDays, Sparkles, ChevronDown } from 'lucide-react'
 import { estimateMinutes } from '../lib/logStore'
-import { previewWeek, balanceCardio, cardioChoice } from '../lib/weeklyTraining'
+import { previewWeek, balanceCardio, cardioForSlot, cardioMinutes } from '../lib/weeklyTraining'
 import { builtinPlans } from '../lib/plans'
 import { plannedSets } from '../lib/muscles'
 import { liftName } from '../lib/dumbbellWeek'
@@ -54,7 +54,7 @@ export function NextSessions({context,plan,history,pauseSeconds}) {
   const meta = plan?.weeklyFor
   if (!meta || !context?.enabled || context.remaining < 2 || meta.week!==context.monday ||
     meta.slot!==context.completed.length+1 || Boolean(meta.flex)!==context.flex || meta.target!==context.target) return null
-  const future = previewWeek({...context,easy:meta.easy,cardio:meta.cardio||cardioChoice(plan.days[0].steps.at(-1))},builtinPlans[context.owner],meta.date,plan).slice(1)
+  const future = previewWeek({...context,easy:meta.easy},builtinPlans[context.owner],meta.date,plan).slice(1)
   if (!future.length) return null
   return <section className="weekAhead" aria-label="Weitere Einheiten">
     <h3>Danach diese Woche</h3>
@@ -62,34 +62,32 @@ export function NextSessions({context,plan,history,pauseSeconds}) {
   </section>
 }
 
-export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,pauseSeconds,renderToday,renderFocus,prepared,children}){
+export default function WeeklyPlanner({context:c,onTarget,onCardio,onPrepare,history,pauseSeconds,renderToday,renderFocus,prepared,children}){
   const panel=useRef(null)
   const meta=prepared?.weeklyFor
   const matching=meta && meta.owner===c.owner && meta.week===c.monday && meta.slot===c.completed.length+1 &&
     meta.target===c.target && Boolean(meta.flex)===c.flex && meta.date>=c.suggested && meta.date<=c.sunday
   const initial=matching ? prepared.days[0].steps : []
   const initialDate=matching ? meta.date : ''
-  const initialCardio=(matching && meta.cardio)||cardioChoice(initial.at(-1))
   const initialExtras=c.flex && matching && meta.slot===1 ? meta.extras ?? initial.filter(s=>['Reverse Flys','Reverse Crunches'].includes(s.name)).map(s=>s.name) : []
   const [chosen,setChosen]=useState(initialDate)
   const balance=c.owner==='connie'
   const initialEasy=Boolean(balance && matching && meta.easy)
   const [easySlot,setEasySlot]=useState(initialEasy?meta.slot:null)
   const easy=balance && easySlot===c.completed.length+1
-  const [cardio,setCardio]=useState(initialCardio)
   const [extras,setExtras]=useState(initialExtras)
-  const dirty=easy!==initialEasy || chosen!==initialDate || cardio!==initialCardio ||
+  const dirty=easy!==initialEasy || chosen!==initialDate ||
     extras.length!==initialExtras.length || extras.some(name=>!initialExtras.includes(name))
   const date=chosen>=c.suggested&&chosen<=c.sunday?chosen:c.suggested
-  const plans=previewWeek({...c,extras,cardio,easy},builtinPlans[c.owner],date)
-  const open=()=>onPrepare(date,extras,cardio,undefined,easy)
-  const start=index=>onPrepare(date,extras,cardio,index,easy)
+  const plans=previewWeek({...c,extras,easy},builtinPlans[c.owner],date)
+  const open=()=>onPrepare(date,extras,undefined,easy)
+  const start=index=>onPrepare(date,extras,index,easy)
   const save=()=>{
     if(panel.current) panel.current.open=false
     open()
   }
   const planner=<details ref={panel} className={renderFocus?"planner focusOptions":"planner"} data-update-lock={dirty||undefined} open={c.enabled&&!renderToday&&!renderFocus}>
-    <summary><CalendarDays size={19}/>{renderFocus?'Plan ändern':c.enabled?'Wochenplan':'Wochenplan anpassen'}<small>{c.flex?'Flex':c.target+'×'}{c.repeat?' pro Woche':''}</small><ChevronDown size={18}/></summary>
+    <summary><CalendarDays size={19}/>{renderFocus?'Plan ändern':c.enabled?(balance?'Training & Ausdauer':'Wochenplan'):'Wochenplan anpassen'}<small>{c.flex?'Flex':c.target+'×'}{c.repeat?' pro Woche':''}</small><ChevronDown size={18}/></summary>
     <div className="plannerBody">
       <strong>Wie oft trainierst du diese Woche?</strong>
       <div className="segmented" role="group" aria-label="Trainingseinheiten diese Woche">
@@ -108,10 +106,23 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
           <label>Nächster Trainingstag<input type="date" value={date} min={c.suggested} max={c.sunday} onChange={e=>setChosen(e.target.value)}/></label>
           {balance && <div>
             <label className="repeatWeek"><input type="checkbox" checked={easy} onChange={event=>setEasySlot(event.target.checked?c.completed.length+1:null)}/>Wenig Energie · nur diese Einheit</label>
-            <p className="ff3Note">{easy?'Vier leichte Übungen mit je einem Satz. Zum Abschluss freiwillig fünf Minuten in lockerem Tempo.':'Kraft erhalten · 2 Sätze je Übung. Wähle deinen Ausdauerabschluss.'}</p>
-            <div className="segmented" style={{gridTemplateColumns:'1fr 1fr'}} role="group" aria-label="Ausdauer">
-              {Object.keys(balanceCardio).filter(key=>!easy||key!=='ride').map(key=><button type="button" key={key} aria-pressed={(easy&&cardio==='ride'?'bike':cardio)===key} className={(easy&&cardio==='ride'?'bike':cardio)===key?'active':''} onClick={()=>setCardio(key)} style={{whiteSpace:'normal',height:'auto',padding:'10px'}}>{balanceCardio[key].name} · {easy?5:balanceCardio[key].minutes} Min</button>)}
-            </div>
+            <p className="ff3Note">{easy?'Für die nächste Einheit gilt nur ein Satz pro Übung und fünf Minuten freiwillige Ausdauer.':'Zwei Sätze je Kraftübung. Wähle die Ausdauer für jeden Trainingstag.'}</p>
+            {Array.from({length:c.remaining},(_,i)=>c.completed.length+i+1).map(slot=>{
+              const {key,minutes}=cardioForSlot(c,slot)
+              const short=easy && slot===c.completed.length+1
+              return <div key={slot} className="balanceOptions">
+                <strong>Einheit {slot} · {short?'5 Min optional':minutes+' Min'}</strong>
+                <div role="group" aria-label={'Gerät für Einheit '+slot}>
+                  {Object.entries(balanceCardio).map(([id,item])=><button type="button" key={id}
+                    aria-pressed={key===id} onClick={()=>onCardio(slot,id,minutes)}>{id==='walk'?'Laufband':item.name}</button>)}
+                </div>
+                {!short && <div role="group" aria-label={'Minuten für Einheit '+slot}>
+                  {cardioMinutes.map(n=><button type="button" key={n} aria-label={n+' Minuten'} aria-pressed={minutes===n}
+                    onClick={()=>onCardio(slot,key,n)}>{n}</button>)}
+                </div>}
+              </div>
+            })}
+            <p className="ff3Note">Gerät und Minuten werden direkt gespeichert. Wähle ein Tempo, bei dem du noch sprechen kannst.</p>
           </div>}
           {!balance && c.flex && !c.completed.length && <div>
             <p className="ff3Note">Übungen tauschen · 30 Sätze bleiben</p>
@@ -119,7 +130,7 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
               <input type="checkbox" style={{width:20,height:20,appearance:'auto'}} checked={extras.includes(name)} onChange={()=>setExtras(old=>old.includes(name)?old.filter(x=>x!==name):[...old,name])}/>{name} statt {plans[0]?.weeklyFor.swaps?.[name]}
             </label>)}
           </div>}
-          <p className="ff3Note">{balance?(renderFocus?'Die Auswahl gilt für die nächste Einheit.':'Einheit aufklappen für alle Übungen inklusive Aufwärmen.'):'Kurzhanteln & Körpergewicht · 3 Sätze je Übung. Die Vorschau zeigt deine letzten Leistungen und Satzpausen.'}</p>
+          <p className="ff3Note">{balance?(renderFocus?'Unter „Training“ siehst du die aktualisierte Vorschau.':'Einheit aufklappen für alle Übungen inklusive Aufwärmen.'):'Kurzhanteln & Körpergewicht · 3 Sätze je Übung. Die Vorschau zeigt deine letzten Leistungen und Satzpausen.'}</p>
           {!balance && plans.length>0 && <WeekComparison context={c} plans={plans}/>}
           {!renderFocus && plans.map((p,i)=><Slot key={p.id} plan={p} projected={i>0} history={history} pauseSeconds={pauseSeconds}/>)}
           {!c.flex && plans.length<c.remaining && <p role="status">Ab diesem Datum passen mit einem Erholungstag dazwischen nur {plans.length} von {c.remaining} offenen Einheiten in diese Woche.{!balance && ' Die Auswahl ist bereits angepasst.'}</p>}
