@@ -34,22 +34,28 @@ function SmartCoach({ context, onSmart, pauseSeconds, history }) {
 
 const labels={active:'Training läuft',done:'Heute trainiert',rest:'Heute ist Ruhetag',planned:'Training geplant',goal:'Wochenziel erreicht',training:'Nächstes Training',finished:'Wochenplan'}
 const fmt=n=>n.toLocaleString('de-AT',{maximumFractionDigits:1})
-function Fuel({sum,goals,onOpen}){
+function Fuel({sum,goals,onOpen,foodDay,meals=[],balance}){
+ const closed=balance && foodDay?.closed && foodDay.owner==='connie' && !foodDay.deleted && meals.length>0 && meals.every(row=>(row.updatedAt||row.createdAt||'')<=foodDay.updatedAt && row.kcal!=null)
+ const base=closed?foodDay.energy?.maintenanceKcal:goals?.maintenanceKcal
+ const target=closed?foodDay.energy?.targetKcal:goals?.kcal
+ const delta=Math.round(base-(closed?sum.kcal:target))
  return <button type="button" className="ff3Panel todayFuel" onClick={onOpen} title="Tagebuch öffnen">
   <span className="todayHeading"><Utensils size={18}/>Ernährung heute<ChevronRight size={18}/></span>
   <span className="todayMacros">
    {[['kcal','Kalorien','kcal'],['protein','Protein','g']].map(([key,title,unit])=>{
-     const value=sum[key]||0,target=Number(goals?.[key]),diff=Math.round((target-value)*10)/10
+     const value=sum[key]||0,target=Number(closed && key==='kcal'?foodDay.energy?.targetKcal:goals?.[key]),diff=Math.round((target-value)*10)/10
      return <span key={key}>
        <small>{title}</small>
        <strong>{fmt(value)} <small>{unit}</small></strong>
        {target>0 ? <>
         <span className="fuelLine"><i style={{width:Math.min(100,value/target*100)+'%'}}/></span>
         <span>{diff===0?'Ziel erreicht':fmt(Math.abs(diff))+' '+unit+(diff>0?' offen':' darüber')}</span>
-       </> : <span>Kein Tagesziel</span>}
+       </> : <span>{balance && key==='kcal' && base>0?'Tagebuch':'Kein Tagesziel'}</span>}
      </span>
    })}
   </span>
+  {balance && base>0 && !closed && !target && <span className="ff3Note">Bedarf ca. {fmt(base)} kcal · Bilanz nach Tagesabschluss</span>}
+  {balance && base>0 && (closed||target>0) && <span className="ff3Note">{closed?'Geschätzt':'Geplant'} · {delta===0?'Ausgeglichen':fmt(Math.abs(delta))+' kcal '+(delta>0?'Defizit':'Überschuss')}</span>}
  </button>
 }
 
@@ -79,7 +85,7 @@ function DayCard({log,dumbbells,summary,workout,owner,history,pauseSeconds,today
     <div className="ff3HeroMeta"><span><Clock3 size={16}/>ca. {estimateMinutes(workout.steps,pauseSeconds,history,owner)} Min.</span><span><Dumbbell size={16}/>{work.length} Übungen</span></div>
     {!active&&<details className="todayExercises" key={name}>
      <summary><span>{work.length?work.slice(0,2).map(s=>s.name).join(' · '):'Ablauf ansehen'}{work.length>2?' +'+(work.length-2):''}</span><ChevronDown size={17}/></summary>
-     <ol>{workout.steps.filter(s=>s.type!=='warmup').map((s,i)=><li key={i}><span>{s.name}{s.optional?' (optional)':''}</span><b>{onStart && owner==='rene'?prescription(s,log,weekly,dumbbells):s.reps}</b></li>)}</ol>
+     <ol>{workout.steps.filter(s=>s.type!=='warmup').map((s,i)=><li key={i}><span>{s.name}{s.optional?' (optional)':''}</span><b>{onStart?prescription(s,log,weekly,dumbbells):s.reps}</b></li>)}</ol>
     </details>}
     <button onClick={onStart||onOpen} className="ff3HeroButton">{active||date===today?<Play size={18} fill="currentColor"/>:<CalendarCheck2 size={18}/>}
       {active?'Training fortsetzen':onStart?'Training starten':date===today?'Training öffnen':'Vorschau öffnen'}<ArrowUpRight size={21}/></button>
@@ -103,7 +109,7 @@ function Recovery({summary,balance,minutes}){
  </article>
 }
 
-export default function HomeStudio({movement,onMove,dumbbells,owner,ownerName,ownerOf=()=>owner,log={},programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,nextSessions,onTarget,onPrepare}){
+export default function HomeStudio({foodDay,meals,movement,onMove,dumbbells,owner,ownerName,ownerOf=()=>owner,log={},programId,plan,day,history,weekCount,goal,pauseSeconds,nutrition,goals,active,onTraining,onNutrition,onProgress,onPrograms,smart,onSmart,onRegular,weekly,nextSessions,onTarget,onPrepare}){
  const profile=goalFor(owner,programId),today=weekly?.today||localDate(),monday=weekly?.monday||shiftDate(today,-((new Date().getDay()+6)%7)),dates=new Set(history.map(e=>e.date))
  const balance=isMaintenance(owner), HeroIcon=balance?HeartPulse:Dumbbell
  const displayCount=weekly?.enabled?weekly.completed.length:weekCount, displayGoal=weekly?.enabled?weekly.goal:goal
@@ -130,7 +136,7 @@ export default function HomeStudio({movement,onMove,dumbbells,owner,ownerName,ow
   </div>
   <div className="dayStats">
    {balance && !active && <ConnieMovement today={today} monday={monday} entries={movement} onMove={onMove}/>}
-   <Fuel sum={nutrition} goals={goals} onOpen={onNutrition}/>
+   <Fuel balance={balance} foodDay={foodDay} meals={meals} sum={nutrition} goals={goals} onOpen={onNutrition}/>
    <Recovery summary={summary} balance={balance} minutes={minutes}/>
   <article className="ff3Panel ff4Rhythm">
    <div className="ff4WeekHead"><div><h2>Diese Woche</h2><p className="ff3Note">{displayCount} {displayCount===1?'Training':'Trainings'} abgeschlossen</p></div><div className="ff4WeekRing" aria-label={displayCount+' von '+displayGoal+' Trainings'}><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" className="ff4RingTrack"/><circle cx="40" cy="40" r="34" className="ff4RingValue" pathLength="100" strokeDasharray={progress*100+' 100'} transform="rotate(-90 40 40)"/></svg><strong>{displayCount}<small>/{displayGoal}</small></strong></div></div>

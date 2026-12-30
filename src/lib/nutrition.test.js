@@ -59,3 +59,39 @@ describe('Nährstoffprotokoll',()=>{
   expect(dayStats([],merged,'connie',date).values.water).toBe(250)
  })
 })
+
+import {energySnapshot,energyWeek} from './nutrition'
+describe('Tagesbilanz',()=>{
+ const date='2026-12-30'
+ const owner='connie'
+ const key=owner+':'+date
+ const userGoals=validGoals({maintenanceKcal:'1800',kcal:'1700',protein:90})
+ const closed={owner,closed:true,updatedAt:'2026-12-30T21:00:00Z',energy:energySnapshot(userGoals)}
+ const meal={name:'Test',kcal:1650,protein:90}
+ const data=saveMeal({},owner,date,meal,'test','2026-12-30T12:00:00Z')
+ const check=(items,journal)=>energyWeek(items,journal,owner,date)
+ it('counts completed diaries only and distinguishes a zero balance from a missing day',()=>{
+   expect(check({}, {[key]:closed}).count).toBe(0)
+   expect(check(data,{}).average).toBeNull()
+   expect(check(data,{[key]:{...closed,closed:false}}).count).toBe(0)
+   expect(check(data,{[key]:{...closed,owner:'rene'}}).count).toBe(0)
+   expect(check(data,{[key]:{...closed,energy:null}}).count).toBe(0)
+   expect(check(data,{[key]:closed})).toMatchObject({count:1,total:150,average:150})
+   expect(check(data,{[key]:{...closed,energy:{maintenanceKcal:1650}}}).average).toBe(0)
+ })
+ it('uses the historical estimate, includes surpluses and ignores edited days',()=>{
+   const before='2026-12-29'
+   const meals=saveMeal(data,owner,before,meal,'yesterday','2026-12-29T10:00:00Z')
+   const journal={[key]:closed,[owner+':'+before]:{...closed,energy:energySnapshot({maintenanceKcal:1600})}}
+   expect(check(meals,journal)).toMatchObject({count:2,total:100,average:50})
+   const changed=saveMeal(meals,owner,date,meal,'test','2026-12-30T21:01:00Z')
+   expect(check(changed,journal)).toMatchObject({count:1,average:-50})
+   expect(energyWeek(meals,journal,owner,'2027-01-05').count).toBe(1)
+   expect(energyWeek(meals,journal,'rene',date).count).toBe(0)
+ })
+ it('validates estimates and supports removing a target',()=>{
+   expect(validGoals({maintenanceKcal:'-1'})).toBeNull()
+   expect(validGoals({maintenanceKcal:'abc'})).toBeNull()
+   expect(validGoals({maintenanceKcal:'1700',kcal:''})).toEqual({kcal:null,protein:null,maintenanceKcal:1700})
+ })
+})

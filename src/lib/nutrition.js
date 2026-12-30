@@ -26,7 +26,13 @@ export function validMeal(raw) {
 export function validGoals(raw) {
   const kcal=numberValue(raw.kcal), protein=numberValue(raw.protein)
   if((String(raw.kcal??'').trim() && kcal===null) || (String(raw.protein??'').trim() && protein===null) || (kcal!==null && (kcal<=0 || kcal>20000)) || (protein!==null && (protein<=0 || protein>1000))) return null
-  return extended({kcal,protein},raw,true)
+  const targets={kcal,protein}
+  if(String(raw.maintenanceKcal??'').trim()){
+    const estimate=numberValue(raw.maintenanceKcal)
+    if(!estimate || !Number.isInteger(estimate) || estimate>20000)return null
+    targets.maintenanceKcal=estimate
+  }
+  return extended(targets,raw,true)
 }
 export function dailyMeals(data,owner,date) {
   return Object.values(obj(data)).filter(e=>e && !e.deleted && e.owner===owner && e.date===date).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))||String(a.id).localeCompare(String(b.id)))
@@ -88,7 +94,7 @@ export function dayStats(rows,journal,owner,date){
   }
   values.water=water.length?water.reduce((a,b)=>a+b.ml,0):null
   const closed=journal[owner+':'+date]
-  const complete=!!(rows.length&&closed?.closed&&closed.owner===owner&&
+  const complete=!!(rows.length&&closed?.closed&&!closed.deleted&&closed.owner===owner&&
     rows.every(e=>(e.updatedAt||e.createdAt||'')<=closed.updatedAt))
   return {values,partial,water,complete,date}
 }
@@ -104,4 +110,22 @@ export function trends(data,journal,owner,date,days){
     means[k]={count:samples.length,avg:samples.length?samples.reduce((n,x)=>n+x.values[k],0)/samples.length:null}
   }
   return {list,means,count:complete.length}
+}
+
+// Keep the estimate at close time. Changing a goal must not rewrite earlier balances.
+export function energySnapshot(goals){
+  return {maintenanceKcal:goals?.maintenanceKcal||null,targetKcal:goals?.kcal||null}
+}
+
+export function energyWeek(data,journal,owner,date){
+  const days=trends(data,journal,owner,date,7).list.map(day=>{
+    const entry=journal[owner+':'+day.date]
+    const base=numberValue(entry?.energy?.maintenanceKcal)
+    const valid=day.complete && !entry.deleted && base>0 && day.values.kcal!=null && !day.partial.includes('kcal')
+    return {date:day.date,energy:day.complete?entry.energy:null,
+      balance:valid?Math.round(base-day.values.kcal):null}
+  })
+  const values=days.map(d=>d.balance).filter(v=>v!=null)
+  const total=values.reduce((sum,n)=>sum+n,0)
+  return {days,count:values.length,total:values.length?total:null,average:values.length?Math.round(total/values.length):null}
 }

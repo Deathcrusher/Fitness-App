@@ -1,6 +1,7 @@
 import React,{useState,useRef,useEffect} from 'react'
 import { ChevronLeft,ChevronRight,Plus,Trash2,Pencil,Copy,Target,Utensils,X,Flame,Dumbbell,Star,Droplets,BookOpen } from 'lucide-react'
-import { nutrients, extras, unit, dayStats, trends, portion, numberValue, dailyMeals, totals, localDate, shiftDate, MEALS, validMeal, validGoals } from '../lib/nutrition'
+import EnergyBalance from './EnergyBalance'
+import { energySnapshot,nutrients, extras, unit, dayStats, trends, portion, numberValue, dailyMeals, totals, localDate, shiftDate, MEALS, validMeal, validGoals } from '../lib/nutrition'
 const fmt=n=>Number(n).toLocaleString('de-AT',{maximumFractionDigits:2})
 export function NutritionMeters({sum,goals={}}){
  return <div className="ff3Meters ff4NutrientMeters">{[['kcal','Kalorien','kcal',Flame],['protein','Protein','g',Dumbbell]].map(([key,label,unit,Icon])=>{
@@ -81,7 +82,8 @@ export default function Nutrition({owner,ownerName,data,goals={},onSave,onDelete
  <div className="ff3DateNav"><button aria-label="Vorheriger Tag" onClick={()=>setDate(shiftDate(date,-1))}><ChevronLeft/></button><label><span>{date===today?'Heute':new Date(date+'T12:00:00').toLocaleDateString('de-AT',{weekday:'short',day:'numeric',month:'long'})}</span><input aria-label="Tagebuchdatum" type="date" value={date} max={today} onChange={e=>{if(e.target.value&&e.target.value<=today)setDate(e.target.value)}}/></label><button aria-label="Nächster Tag" disabled={date>=today} onClick={()=>setDate(shiftDate(date,1))}><ChevronRight/></button></div>
  <article className="ff3Panel ff4FoodSummary">
  <div className="ff3PanelHead"><h2>Tagesbilanz</h2><span className="ff4EntryCount">{rows.length} Einträge</span></div>
- <NutritionMeters sum={sum} goals={goals}/>
+ <NutritionMeters sum={sum} goals={complete && journal[owner+':'+date]?.energy ? {...goals,kcal:journal[owner+':'+date].energy.targetKcal}:goals}/>
+ {owner==='connie' && <EnergyBalance {...{data,journal,owner,date,goals}}/>}
  {owner==='connie' && goals?.kcal>0 && <p className="ff3Note">Das Kalorienziel ist ein Richtwert. Prüfe nach einigen Wochen, wie sich Gewicht, Energie im Alltag und Kraft entwickeln. Über das Zielsymbol kannst du die Werte anpassen.</p>}
  {extras.slice(0,3).map(k=><Bar key={k} k={k} n={values[k]} goal={goals[k]} partial={partial.includes(k)}/>)}
  <details><summary>Salz &amp; zugesetzter Zucker</summary>{extras.slice(3).map(k=><Bar key={k} k={k} n={values[k]} goal={goals[k]} partial={partial.includes(k)}/>)}</details>
@@ -103,7 +105,7 @@ export default function Nutrition({owner,ownerName,data,goals={},onSave,onDelete
  <button className="foodText" onClick={()=>record({kind:'recipe',food:validMeal(e),servings:1})}><Star size={15}/> Als Favorit speichern</button>
  </details></div><button aria-label="Bearbeiten" onClick={()=>open(e)}><Pencil size={17}/></button><button aria-label="Löschen" onClick={()=>{if(window.confirm('Eintrag löschen?'))onDelete(e.id)}}><Trash2 size={17}/></button></div>)}</div>
  })}
- {!!rows.length&&<button className="foodText" onClick={()=>record({id:owner+':'+date,date,closed:!complete})}>{complete?'Tag wieder öffnen':'Tag als vollständig abschließen'}</button>}</article>
+ {!!rows.length&&<button className="foodText" onClick={()=>record({id:owner+':'+date,date,closed:!complete,...(owner==='connie'&&!complete?{energy:energySnapshot(goals)}:{})})}>{complete?'Tag wieder öffnen':'Tag als vollständig abschließen'}</button>}</article>
  <article className="ff3Panel"><div className="ff3PanelHead"><h2>Favoriten &amp; Rezepte</h2><button className="ff3IconButton" aria-label="Neues Rezept" onClick={()=>open(blank,true)}><BookOpen size={20}/></button></div>
  {recipes.map(r=><div className="ff3Meal" key={r.id}><div><strong>{r.food.name}</strong><small>{fmt(r.servings)} Portionen · je {show(portion(r.food,r.servings,1)?.kcal,'kcal')}</small></div>
  <button aria-label="Portion eintragen" onClick={()=>open({...r.food,servings:r.servings})}><Plus size={17}/></button>
@@ -135,6 +137,9 @@ export default function Nutrition({owner,ownerName,data,goals={},onSave,onDelete
  <div className="sheetHead"><h3>Tagesziele · {ownerName}</h3><button type="button" className="closeBtn" aria-label="Schließen" onClick={()=>targets(null)}><X/></button></div>
  <p className="ff3Note">Leere Felder deaktivieren das Ziel. Salz und zugesetzter Zucker sind Obergrenzen.</p>
  {owner==='rene'&&<button type="button" className="foodText" onClick={()=>targets({...goalEdit,carbs:335,fat:80,fiber:30,water:2500})}>Vorschlag für Makros &amp; Wasser übernehmen</button>}
+ {owner==='connie' && <label className="field"><span>Geschätzter Erhaltungsbedarf (kcal pro Tag)</span><input inputMode="numeric" placeholder="Optional" value={goalEdit.maintenanceKcal??''} onChange={e=>targets({...goalEdit,maintenanceKcal:e.target.value})}/>
+ <small>Inklusive Bewegung. Das Feld „Kalorien“ darunter ist dein Tagesziel. Änderungen gelten für offene Tage.</small></label>}
+ {owner==='connie' && goalValid?.maintenanceKcal>0 && goalValid?.kcal>0 && <p className="ff3Note">Geplante Bilanz · {fmt(goalValid.kcal-goalValid.maintenanceKcal)} kcal pro Tag (Minus = Defizit)</p>}
  <Fields goals value={goalEdit} set={targets}/>
  <button className="ff3Primary" disabled={!goalValid}>Ziele speichern</button></form></div>}
  </section>

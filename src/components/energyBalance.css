@@ -1,0 +1,11 @@
+.ff3App .energyBalance{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.energyBalance h2,.energyBalance p{margin:0}
+.energyBalance h2{font-size:18px}
+.energyBalance p,.energyBalance summary{font-size:13px;color:var(--muted);line-height:1.45}
+.energyBalance summary{color:var(--accent-strong);cursor:pointer;padding:7px 0}
+.energyBalance>strong{font-size:17px}
+.energyDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:4px}
+.energyDays span{display:grid;gap:6px;justify-items:center;align-content:center;border-radius:10px;padding:10px 0;background:var(--surface-3);font-variant-numeric:tabular-nums}
+.energyDays b{font-size:clamp(10px,2.7vw,12px);overflow-wrap:anywhere}
+.energyDays small{font-size:12px;color:var(--muted)}
+.energyDays span:last-child{box-shadow:inset 0 0 0 1px var(--accent-strong)}

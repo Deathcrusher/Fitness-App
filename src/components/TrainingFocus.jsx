@@ -7,31 +7,42 @@ import ExerciseSheet from './ExerciseSheet'
 import { Slot } from './WeeklyPlanner'
 import './trainingFocus.css'
 
-export default function TrainingFocus({plans,context,log,history,pauseSeconds,dumbbells,planner,start,listOnly}) {
+export default function TrainingFocus({plans,context,log,history,pauseSeconds,dumbbells,planner,start,listOnly,easy,toggleEasy}) {
   const [detail,setDetail]=useState(null)
-  const [plan,...future]=plans
+  const balance=context.owner==='connie'
+  const [preview,setPreview]=useState(null)
+  const [next,...future]=plans
+  const canCompare=balance && context.target===2 && !context.flex && plans.length===2
+  const plan=canCompare && preview===future[0].id?future[0]:next
+  const upcoming=plan!==next
   const day=plan?.days[0]
   const steps=day?.steps||[]
   const work=steps.map((step,index)=>({step,index})).filter(({step})=>step.type!=='warmup')
   const warm=steps.filter(s=>s.type==='warmup')
-  const balance=context.owner==='connie'
   const strength=work.filter(({step})=>step.type!=='cardio')
   const cardio=work.find(({step})=>step.type==='cardio')?.step
   const total=strength.reduce((n,{step})=>n+plannedSets(step),0)
   const {date,slot,flex,target}=plan?.weeklyFor||{}
-  const today=date===context.today
+  const today=!upcoming && date===context.today
   const when=today?'Heute':date && new Date(date+'T12:00:00').toLocaleDateString('de-AT',{weekday:'long',day:'numeric',month:'numeric'})
   const selected=detail?.planId===plan?.id && steps[detail?.index]
   const done=context.completed.length>=context.goal
   return <section className="ff3Page trainingFocus">
     <h1>{listOnly?'Übungen':'Training'}</h1>
     {!listOnly && planner}
+    {canCompare && <div className="focusChoice" role="group" aria-label="Wochenübersicht">
+      {plans.map((p,i)=><button type="button" key={p.id} aria-pressed={p===plan} onClick={()=>{setPreview(i?p.id:null);setDetail(null)}}>
+        <b>Einheit {i+1}</b>
+        <small>{i?'Vorschau':p.weeklyFor.date===context.today?'Heute':'Als Nächstes'} · {new Date(p.weeklyFor.date+'T12:00:00').toLocaleDateString('de-AT',{weekday:'short'})}</small>
+      </button>)}
+    </div>}
     {day ? <>
       {!listOnly && <article className="focusHero">
-        <strong>{when} · {flex?slot===2?'Freiwillige Einheit':'Flex':'Einheit '+slot+' von '+target}</strong>
+        <strong>{upcoming?'Frühestens ':''}{when} · {flex?slot===2?'Freiwillige Einheit':'Flex':'Einheit '+slot+' von '+target}</strong>
         <h2>{day.focus}</h2>
         <p>{balance ? strength.length+' Kraftübungen' : work.length+' Übungen'} · {total} Sätze{cardio && ' · '+cardio.reps+' Ausdauer'} · ca. {estimateMinutes(steps,pauseSeconds,history,context.owner)} Min.</p>
-        {today ? <button className="ff3HeroButton" onClick={()=>start(0)}><Play size={18} fill="currentColor"/>Training starten</button>
+        {balance && !upcoming && <button type="button" className="focusEasy" aria-pressed={!!easy} onClick={toggleEasy}>{easy?'✓ Wenig Energie · zurück zur normalen Einheit':'Wenig Energie? Einheit verkürzen'}</button>}
+        {upcoming ? <button type="button" className="ff3HeroButton" onClick={()=>setPreview(null)}>Zur nächsten Einheit</button> : today ? <button className="ff3HeroButton" onClick={()=>start(0)}><Play size={18} fill="currentColor"/>Training starten</button>
           : <p>Vorschau · Start am {when}</p>}
       </article>}
       <section className="focusList">
@@ -43,15 +54,15 @@ export default function TrainingFocus({plans,context,log,history,pauseSeconds,du
           </button>)}
         </details>}
         {work.map(({step,index},i)=><button key={index} onClick={()=>setDetail({planId:plan.id,index})}>
-          <span>{i+1}</span><strong>{step.name}{step.optional?' · optional':''}<small>{today&&!balance?prescription(step,log,context,dumbbells):step.reps}</small></strong>
+          <span>{i+1}</span><strong>{step.name}{step.optional?' · optional':''}<small>{today?prescription(step,log,context,dumbbells):step.reps}</small>{balance && step.lastPerformance && <small>Zuletzt · {step.lastPerformance}</small>}</strong>
           <ChevronRight size={17}/>
         </button>)}
       </section>
-      {future.length>0 && <section className="weekAhead" aria-label="Weitere Einheiten">
+      {!canCompare && future.length>0 && <section className="weekAhead" aria-label="Weitere Einheiten">
         <h3>Danach diese Woche</h3>
         {future.map(p=><Slot key={p.id} plan={p} projected history={history} pauseSeconds={pauseSeconds}/>)}
       </section>}
-      {selected && <ExerciseSheet step={selected} prescription={today&&!balance?prescription(selected,log,context,dumbbells):null} owner={context.owner} log={log} onClose={()=>setDetail(null)}
+      {selected && <ExerciseSheet step={selected} prescription={today?prescription(selected,log,context,dumbbells):null} owner={context.owner} log={log} onClose={()=>setDetail(null)}
         onStart={today?()=>start(detail.index):null}/>}
     </> : <article className="focusHero">
       <h2>{done?'Wochenziel erreicht':'Erholung eingeplant'}</h2>

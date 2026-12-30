@@ -933,6 +933,7 @@ export default function App() {
   }, [running])
 
   const ownerOf = useCallback((entry) => ownerOfEntry(entry, customPlans), [customPlans])
+  const todaysMeals=tab==='heute'?dailyMeals(nutrition,currentOwner,today):[]
   const ownerName = builtinPlans[currentOwner]?.name || currentOwner
 
   const builtinEntries = Object.entries(builtinPlans)
@@ -977,7 +978,7 @@ export default function App() {
   const nextSessions = weekly?.enabled && plan.weeklyFor && phase !== 'done'
     ? <NextSessions context={weekly} plan={plan} history={personalHistory} pauseSeconds={pauseSeconds}/>
     : null
-  const displayReps = personalPlan && !maintenance && plan.weeklyFor ? step=>prescription(step,log,weekly,gear.dumbbells) : null
+  const displayReps = personalPlan && plan.weeklyFor ? step=>prescription(step,log,weekly,gear.dumbbells) : null
   const focusedTraining = ['training','uebungen'].includes(tab) && overview && phase!=='done' && personalPlan && Boolean(plan.builtin || plan.weeklyFor)
   const picker = tab==='training' && !activeWorkout && phase!=='done' && <ProgramPicker
     plan={plan}
@@ -1034,7 +1035,8 @@ export default function App() {
             key={currentOwner+today} owner={currentOwner} ownerName={ownerName} ownerOf={ownerOf}
             dumbbells={gear.dumbbells} programId={person} plan={plan} day={activeWorkout?day:plan.days[dueDay]||day}
             history={personalHistory} log={log} weekCount={weekCount} goal={goal} pauseSeconds={pauseSeconds}
-            nutrition={totals(dailyMeals(nutrition,currentOwner,today))} goals={nutritionGoals[currentOwner]}
+            foodDay={journal[currentOwner+':'+today]} meals={todaysMeals}
+            nutrition={totals(todaysMeals)} goals={nutritionGoals[currentOwner]}
             active={activeWorkout} onTraining={()=>{
               if(!activeWorkout && (dueDay!==dayIndex || phase==='done'))selectDay(dueDay)
               showSession()
@@ -1046,6 +1048,8 @@ export default function App() {
           {tab === 'ernaehrung' && <Nutrition journal={journal} record={recordFood} history={personalHistory} weights={body[currentOwner]||[]} key={currentOwner} owner={currentOwner} ownerName={ownerName} data={nutrition} goals={nutritionGoals[currentOwner]} onSave={(date,raw,id)=>{const key=id||makeId();recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>saveMeal(old,currentOwner,date,raw,key))}} onDelete={id=>{const date=nutrition[id].date;recordFood({id:currentOwner+":"+date,date,closed:false});setNutrition(old=>removeMeal(old,currentOwner,id))}} onGoals={values=>setNutritionGoals(old=>({...old,[currentOwner]:{...(old[currentOwner]?.bodyGoal ? {bodyGoal:old[currentOwner].bodyGoal}:{}),...values,updatedAt:new Date().toISOString()}}))}/>}
           {tab === 'mehr' && <MoreStudio active={activeWorkout} onTimer={()=>openTab('timer')} onPrograms={openPrograms} onSettings={()=>setSettingsOpen(true)}/>}
 
+          {maintenance && personalPlan && overview && phase!=='done' && !focusedTraining && ['training','uebungen'].includes(tab) &&
+            <button type="button" className="ff3HeroButton" onClick={()=>setPerson(currentOwner)}>Zum persönlichen Wochenplan</button>}
           {focusedTraining ? <WeeklyPlanner key={currentOwner+weekly.monday} prepared={plan} context={weekly}
             onTarget={changeWeekTarget} onPrepare={openWeekly} history={personalHistory} pauseSeconds={pauseSeconds}
             renderFocus={props=><TrainingFocus {...props} listOnly={tab==='uebungen'} context={weekly} log={log} history={personalHistory}

@@ -129,6 +129,6 @@ export default function WeeklyPlanner({context:c,onTarget,onPrepare,history,paus
       {children}
     </div>
   </details>
-  if(renderFocus) return renderFocus({plans,start,planner})
+  if(renderFocus) return renderFocus({plans,start,planner,easy,toggleEasy:()=>setEasySlot(easy?null:c.completed.length+1)})
   return renderToday ? renderToday({next:plans[0],open,start,planner}) : planner
 }

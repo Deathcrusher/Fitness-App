@@ -21,3 +21,11 @@
 .focusList small {display:block;font-weight:500;color:var(--muted);font-size:13px;margin-top:3px}
 .focusList svg {color:var(--muted)}
 .trainingFocus .weekAhead {margin:4px 0}
+
+.focusChoice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ff3App .focusChoice button{display:grid;justify-items:start;gap:4px;padding:12px 14px;min-height:60px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:left}
+.ff3App .focusChoice button[aria-pressed=true]{border-color:var(--accent-strong);background:var(--accent-soft);color:var(--accent-strong)}
+.focusChoice b{font-size:15px}
+.focusChoice small{font-size:12px;white-space:normal}
+.ff3App .focusHero .focusEasy{background:transparent;color:inherit;margin-top:12px;padding:9px 10px;min-height:44px;width:100%;border-radius:13px;border:1px solid currentColor;font-size:14px;white-space:normal}
+.ff3App .focusHero .focusEasy[aria-pressed=true]{color:var(--ff3-bright)}
